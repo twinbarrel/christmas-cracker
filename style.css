@@ -144,5 +144,9 @@ button:disabled{transform:translateY(4px);filter:brightness(.72)}
   #play .row{grid-area:5/1;gap:14px;padding:6px 0}
   #play .sub{font-size:20px;line-height:1}
   #play #stage{grid-area:1/2/7/3;height:100%;max-width:none}
-  #play.wear #stage{height:calc(100% - 8px);max-width:none;margin:0}
+  /* The selfie gets a wide picture, so that people at the ends stay in it. */
+  #play.wear.on{grid-template-columns:auto minmax(0,1fr)}
+  #play.wear .row{flex-direction:column}
+  #play.wear #stage{height:calc(100% - 8px);width:min(100%,calc((100vh - 30px)*1.78));width:min(100%,calc((100dvh - 30px)*1.78));max-width:none;margin:0}
+  #play.wear #playStatus{max-width:190px;font-size:18px}
 }
