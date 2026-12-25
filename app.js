@@ -1,0 +1,327 @@
+const $ = id => document.getElementById(id);
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O
+const rnd = n => Math.random() * n | 0;
+const pick = n => Array.from({ length: n }, () => ALPHABET[rnd(ALPHABET.length)]).join('');
+const store = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch {} } };
+
+// Role 'a' started the cracker, runs the tension meter and decides when it bangs. 'b' joined. 's' is solo.
+const TAPS_NEEDED = 72, ACTIVE_MS = 900, LOST_MS = 5000;
+const me = store.get('id') || pick(10); store.set('id', me);
+let role = null, code = '', screen = 'home', g = {}, ticker = 0, sentAt = 0, openedAt = 0, stopToy = null;
+
+const fresh = () => ({ round: 0, phase: 'lobby', tension: 0, seed: 0, mine: 0, theirs: 0, myTapAt: 0, theirTapAt: 0, want: false, theirWant: false, winner: '' });
+
+function show(id) {
+  screen = id;
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+}
+
+// ---- Joining up -----------------------------------------------------------
+function goHome() {
+  Link.close(); clearInterval(ticker); role = null; g = fresh(); code = '';
+  history.replaceState(null, '', location.pathname + location.search);
+  $('code').value = '';
+  show('home');
+}
+
+function connect(r, c) {
+  role = r; code = c; g = fresh();
+  g.peer = ''; g.heardAt = 0; g.rtt = 0;
+  openedAt = performance.now();
+  Link.open(code, role, r === 'a' ? hostHears : guestHears);
+  clearInterval(ticker); ticker = setInterval(tick, 50);
+  $('hostBits').hidden = r !== 'a';
+  $('lobbyTitle').textContent = r === 'a' ? 'Get someone to grab the other end' : 'Grabbing the other end…';
+  $('lobbyStatus').textContent = '';
+  show('lobby');
+}
+
+function host() {
+  const c = pick(4), url = location.href.split('#')[0] + '#' + c;
+  const q = qrcode(0, 'M'); q.addData(url); q.make();
+  $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  $('codeShow').textContent = c;
+  connect('a', c);
+}
+
+function join(raw) {
+  const c = String(raw).toUpperCase().replace(/[^A-Z]/g, '');
+  if (c.length !== 4) { $('code').focus(); return; }
+  history.replaceState(null, '', location.href.split('#')[0] + '#' + c);
+  connect('b', c);
+}
+
+function hostHears(m) {
+  const now = performance.now();
+  if (g.peer && g.peer !== m.i) {
+    // Let someone new in only if the first person has really gone.
+    if (now - g.heardAt < 12000) return;
+    g.theirs = 0;
+  }
+  const isNew = g.peer !== m.i;
+  g.peer = m.i; g.heardAt = now;
+  if (Number.isFinite(m.ec) && m.ec > 0) { const r = now - m.ec - (+m.eh || 0); if (r >= 0 && r < 3000) g.rtt = g.rtt ? g.rtt * .7 + r * .3 : r; }
+  if (g.phase === 'lobby' || (isNew && g.phase === 'bang')) return newRound();
+  if (g.phase === 'pull' && m.r === g.round) addTheirTaps(+m.n || 0);
+  g.theirWant = m.w === g.round;
+  maybeAgain();
+}
+
+function guestHears(m) {
+  const now = performance.now();
+  if (m.p && m.p !== me) { if (screen === 'lobby') g.taken = true; return; }
+  g.heardAt = now; g.taken = false; g.hostTs = +m.ts || 0; g.hostTsAt = now;
+  if (m.p !== me) return;
+  g.theirWant = m.w === g.round;
+  if (m.ph !== 'lobby' && m.r !== g.round && (screen === 'lobby' || screen === 'pull' || g.want)) startPull(+m.r, +m.sd || 0);
+  if (m.r !== g.round) return;
+  if (+m.n > g.theirs) { g.theirs = +m.n; g.theirTapAt = now; }
+  if (g.phase === 'pull') {
+    g.tension = Math.max(0, Math.min(1, +m.t || 0));
+    if (m.ph === 'bang') { g.winner = m.wn === 'b' ? 'me' : m.wn === 'a' ? 'them' : 'tie'; bang(); }
+  }
+}
+
+function send() {
+  sentAt = performance.now();
+  if (role === 'a') Link.send({ i: me, p: g.peer, r: g.round, ph: g.phase, t: +g.tension.toFixed(3), n: g.mine, ts: sentAt, sd: g.seed, w: g.want ? g.round : 0, wn: g.wn });
+  if (role === 'b') Link.send({ i: me, r: g.round, n: g.mine, ec: g.hostTs || 0, eh: g.hostTsAt ? sentAt - g.hostTsAt : 0, w: g.want ? g.round : 0 });
+}
+
+// ---- Pulling --------------------------------------------------------------
+const newRound = () => { startPull(1 + rnd(1e9), rnd(1e9)); send(); };
+
+function startPull(round, seed) {
+  Object.assign(g, { round, seed, phase: 'pull', tension: 0, mine: 0, theirs: 0, myTapAt: 0, theirTapAt: 0, want: false, theirWant: false, wn: '', winner: '' });
+  if (stopToy) { stopToy(); stopToy = null; }
+  const rope = $('rope'), hue = seed % 3;
+  rope.className = 'rope ' + (role === 's' ? 'soloR' : 'duo');
+rope.innerHTML = role === 's' ? `<div class="half" data-x="-1" data-y="0">${half('L', hue)}</div><div class="half" data-x="1" data-y="0">${half('R', hue)}</div>`
+    : `<div class="half" data-x="0" data-y="1">${half('up', hue)}</div>`;
+  $('pullTitle').textContent = role === 's' ? 'Tap both ends!' : 'Phones top to top, then both tap!';
+  $('pullStatus').textContent = '';
+  show('pull'); draw();
+}
+
+function addTension(taps, otherAt) {
+  if (performance.now() - otherAt < ACTIVE_MS) g.tension = Math.min(1, g.tension + taps / TAPS_NEEDED);
+}
+function addTheirTaps(n) {
+  if (n <= g.theirs) return;
+  const taps = Math.min(n - g.theirs, 12);
+  g.theirs = n; g.theirTapAt = performance.now();
+  addTension(taps, g.myTapAt); checkBang();
+}
+
+function tap(e) {
+  if (g.phase !== 'pull') return;
+  e.preventDefault();
+  const now = performance.now();
+  if (role === 's') {
+    if (e.clientX < innerWidth / 2) { g.mine++; g.myTapAt = now; addTension(1, g.theirTapAt); }
+    else { g.theirs++; g.theirTapAt = now; addTension(1, g.myTapAt); }
+  } else {
+    g.mine++; g.myTapAt = now;
+    if (role === 'a') addTension(1, g.theirTapAt);
+  }
+  Sound.tap(g.tension); navigator.vibrate?.(12);
+  const p = document.createElement('span');
+  p.className = 'puff'; p.textContent = ['tap', 'tug', 'heave', 'creak'][rnd(4)];
+  p.style.left = Math.min(e.clientX, innerWidth - 90) + 'px'; p.style.top = e.clientY - 40 + 'px';
+  $('pull').append(p); setTimeout(() => p.remove(), 500);
+  checkBang(); draw();
+}
+
+function checkBang() {
+  if (role === 'b' || g.phase !== 'pull' || g.tension < 1) return;
+  g.phase = 'bang';
+  g.wn = g.mine > g.theirs ? 'a' : g.mine < g.theirs ? 'b' : 't';
+  g.winner = { a: 'me', b: 'them', t: 'tie' }[g.wn];
+  if (role === 's') return bang();
+  send();
+  setTimeout(bang, Math.min(g.rtt / 2, 350)); // wait for the news to reach the other phone
+}
+
+function draw() {
+  const t = g.tension, wob = Math.min(1, t * 1.4);
+  $('fill').style.transform = `scaleX(${Math.round(t * 16) / 16})`;
+  document.querySelectorAll('#rope .half').forEach(h => {
+    const jolt = () => Math.round((Math.random() - .5) * wob * 3) * 4, d = Math.round(t * h.offsetWidth * (role === 's' ? .2 : .16) / 4) * 4;
+    h.style.transform = `translate(${h.dataset.x * d + jolt()}px,${h.dataset.y * d + jolt()}px)`;
+  });
+}
+
+function tick() {
+  const now = performance.now(), quiet = now - g.heardAt;
+  if (role === 'a' || role === 'b') {
+    if (now - sentAt > (g.phase === 'pull' ? 120 : 700)) send();
+  }
+  if (screen === 'lobby') {
+    const waited = now - openedAt;
+    $('lobbyStatus').textContent = g.taken ? 'Two people already have that cracker. Start a new one'
+      : !Link.up() ? (waited > 9000 ? 'Can\'t get online. Check your signal, or go back and pull one solo' : 'Connecting…')
+      : role === 'a' ? 'Waiting for them…'
+      : waited > 9000 ? 'Can\'t find that cracker. Check the code' : 'Finding the cracker…';
+  }
+  if (screen === 'pull' && g.phase === 'pull') {
+    const mineOn = now - g.myTapAt < ACTIVE_MS, theirsOn = now - g.theirTapAt < ACTIVE_MS;
+    if (role !== 'b' && !(mineOn && theirsOn)) g.tension = Math.max(0, g.tension - .004);
+    $('pullStatus').textContent = role !== 's' && quiet > LOST_MS ? 'Lost the other end. Waiting for them to come back…'
+      : mineOn && theirsOn ? (g.tension > .7 ? 'Nearly!' : 'Keep going!')
+      : mineOn ? (role === 's' ? 'Now the right end too' : 'They\'re not tapping. Shout at them')
+      : theirsOn ? (role === 's' ? 'Now the left end too' : 'They\'re pulling! Tap!') : '';
+    draw();
+  }
+  if (screen === 'prize' && g.want) {
+    $('prizeStatus').textContent = quiet > LOST_MS ? 'They\'ve wandered off. Try a new partner' : 'Waiting for them to finish scratching…';
+  } else if (screen === 'prize' && g.theirWant && !$('after').hidden) $('prizeStatus').textContent = 'They want another go!';
+}
+
+// ---- Bang and prizes ------------------------------------------------------
+function bang() {
+  if (screen !== 'pull') return;
+  g.phase = 'bang'; g.want = false; g.theirWant = false;
+  Sound.bang(); navigator.vibrate?.([90, 40, 200]);
+  document.body.classList.remove('shake'); $('flash').classList.remove('go'); void document.body.offsetWidth;
+  document.body.classList.add('shake'); $('flash').classList.add('go');
+  setTimeout(() => document.body.classList.remove('shake'), 500);
+  Confetti.burst(innerWidth / 2, role === 's' ? innerHeight * .4 : 0);
+  document.querySelectorAll('#rope .half').forEach(h => {
+    h.style.transition = 'transform .6s steps(9)';
+    h.style.transform = `translate(${h.dataset.x * innerWidth}px,${h.dataset.y * innerHeight}px)`;
+  });
+  const word = document.createElement('div'); word.className = 'bang'; word.textContent = 'BANG!'; $('rope').append(word);
+  const round = g.round;
+  setTimeout(() => { if (g.round === round && screen === 'pull') prizes(); }, 1100);
+}
+
+// Both phones share the seed. Taking neighbouring places means the pair never match.
+const deal = (list, seed, salt) => list[(Math.floor(seed / salt) + (role === 'b' ? 1 : 0)) % list.length];
+
+function prizes() {
+  const toy = deal(TOYS, g.seed, 1), crown = deal(CROWNS, g.seed, 7), joke = deal(JOKES, g.seed, 53), fact = deal(FACTS, g.seed, 1009);
+  $('prizeTitle').textContent = role === 's' ? 'You beat yourself!' : g.winner === 'me' ? 'You got the big half!' : g.winner === 'tie' ? 'A perfect tie!' : 'You got the small half!';
+  $('prizeStatus').textContent = 'Scratch them all with your finger';
+  $('after').hidden = true; $('again').disabled = false;
+  show('prize');
+
+  const T = $('pToy').firstElementChild, C = $('pCrown').firstElementChild, J = $('pJoke').firstElementChild;
+  T.innerHTML = `${toy.art()}<span>${toy.name}</span><button class="big">Play</button>`;
+  C.innerHTML = `${crownArt(crown)}<span>${crown[0]}</span><button class="alt">Wear it</button>`;
+  J.innerHTML = '<span class="setup"></span><button class="alt">Read it out, then tap here</button>';
+  J.querySelector('.setup').textContent = joke[0];
+  T.querySelector('button').onclick = () => openToy(toy);
+  C.querySelector('button').onclick = () => wear(crown);
+  J.querySelector('button').onclick = e => { const p = document.createElement('span'); p.className = 'punch'; p.textContent = joke[1]; e.target.replaceWith(p); Sound.win(); };
+
+  const F = $('pFact').firstElementChild; F.innerHTML = '<b>Did you know?</b><span></span>'; F.lastElementChild.textContent = fact;
+
+  let left = 4;
+  const done = () => { Sound.win(); navigator.vibrate?.(30); if (!--left) { $('after').hidden = false; $('prizeStatus').textContent = 'Merry Christmas!'; } };
+  foil($('pToy'), 'Toy', '#d9a62e', done); foil($('pCrown'), 'Crown', '#b9bcc9', done); foil($('pJoke'), 'Joke', '#f56a97', done); foil($('pFact'), 'Trivia', '#19a88f', done);
+}
+
+function foil(panel, label, colour, done) {
+  const old = panel.querySelector('canvas'), cv = old.cloneNode(); old.replaceWith(cv); cv.className = '';
+  const under = panel.querySelector('.under'); under.inert = true;
+  const w = panel.clientWidth, h = panel.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2), x = cv.getContext('2d');
+  cv.width = w * dpr; cv.height = h * dpr; x.scale(dpr, dpr);
+  // Dithered foil, rubbed off one chunky pixel at a time.
+  const S = 8, N = Math.ceil(w / S), M = Math.ceil(h / S), hit = new Set();
+  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) {
+    const band = (i + j) % 14;
+    x.fillStyle = band < 2 || (band < 4 && (i + j * 3) % 2) ? '#fff8f3' : colour;
+    x.fillRect(i * S, j * S, S, S);
+    if ((i * 7 + j * 13) % 29 === 0) { x.fillStyle = '#ffffff'; x.fillRect(i * S + 2, j * S + 2, 4, 4); }
+  }
+  x.font = '16px "Press Start 2P", monospace'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  const tw = Math.ceil(x.measureText(label).width / 2) + 10;
+  x.fillStyle = INK; x.fillRect(w / 2 - tw, h / 2 - 16, tw * 2, 32); x.fillStyle = '#fff8f3'; x.fillText(label, w / 2, h / 2 + 1);
+
+  let last = null, over = false;
+  const rub = e => {
+    const r = cv.getBoundingClientRect(), p = [e.clientX - r.left, e.clientY - r.top], a = last || p;
+    const steps = Math.ceil(Math.hypot(p[0] - a[0], p[1] - a[1]) / 8) || 1;
+    for (let s = 0; s <= steps; s++) {
+      const ci = (a[0] + (p[0] - a[0]) * s / steps) / S - .5, cj = (a[1] + (p[1] - a[1]) * s / steps) / S - .5;
+      for (let i = Math.max(0, Math.ceil(ci - 3)); i <= Math.min(N - 1, ci + 3); i++) for (let j = Math.max(0, Math.ceil(cj - 3)); j <= Math.min(M - 1, cj + 3); j++) {
+        if (Math.hypot(i - ci, j - cj) < 2.9 && !hit.has(i * M + j)) { hit.add(i * M + j); x.clearRect(i * S, j * S, S, S); }
+      }
+    }
+    last = p;
+    if (!over && hit.size > N * M * .55) { over = true; cv.classList.add('gone'); under.inert = false; Sound.scratch(false); done(); }
+  };
+  cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); last = null; Sound.scratch(true); rub(e); };
+  cv.onpointermove = e => { if (last && !over) for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) rub(c); };
+  cv.onpointerup = cv.onpointercancel = () => { last = null; Sound.scratch(false); };
+}
+
+function openToy(toy) {
+  $('play').classList.remove('wear');
+  $('playTitle').textContent = toy.name; $('playHint').textContent = toy.hint; $('playStatus').textContent = '';
+  clearStage(); show('play');
+  stopToy = toy.start($('stage'), s => { if ($('playStatus').textContent !== s) $('playStatus').textContent = s; });
+}
+function wear(crown) {
+  $('play').classList.add('wear');
+  $('playTitle').textContent = 'Your crown, your majesty'; $('playHint').textContent = 'Hold your phone to your forehead'; $('playStatus').textContent = '';
+  clearStage(); $('stage').innerHTML = crownArt(crown); show('play');
+}
+function clearStage() {
+  if (stopToy) { stopToy(); stopToy = null; }
+  const s = $('stage'); s.innerHTML = ''; s.onpointerdown = s.onpointermove = s.onpointerup = s.onpointercancel = null;
+}
+
+function maybeAgain() { if (role === 'a' && g.phase === 'bang' && g.want && g.theirWant) newRound(); }
+
+const Confetti = (() => {
+  const cv = $('confetti'), x = cv.getContext('2d'), COL = ['#ffc93c', '#ff6f91', '#fff8f3', '#19b5ad', '#5f82e0', '#7ed46f'];
+  let bits = [], running = false, last = 0;
+  function frame(t) {
+    const dt = Math.min((t - last) / 1000, .04); last = t;
+    x.clearRect(0, 0, innerWidth, innerHeight);
+    bits = bits.filter(b => (b.life -= dt) > 0);
+    for (const b of bits) {
+      if (b.y < innerHeight - 5) {
+        b.vy += 900 * dt; b.vx *= 1 - 1.6 * dt; b.vy *= 1 - 2.2 * dt; b.r += b.vr * dt;
+        b.x += (b.vx + Math.sin(t / 200 + b.p) * 40) * dt; b.y = Math.min(b.y + b.vy * dt, innerHeight - 4);
+        if (b.x < 0 || b.x > innerWidth) { b.vx *= -.6; b.x = Math.max(0, Math.min(innerWidth, b.x)); }
+      }
+      if (b.life < .8 && (t / 80 | 0) % 2) continue; // blink out, no fading
+      const flat = Math.cos(b.r * 1.7) > 0;
+      x.fillStyle = b.c; x.fillRect(Math.round(b.x / 4) * 4, Math.round(b.y / 4) * 4, b.w, flat ? b.w : 4);
+    }
+    if (bits.length) requestAnimationFrame(frame); else running = false;
+  }
+  return { burst(cx, cy) {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = matchMedia('(prefers-reduced-motion:reduce)').matches ? 40 : 190;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, v = 250 + Math.random() * 1100;
+      bits.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 420, r: Math.random() * 6, vr: (Math.random() - .5) * 14, p: Math.random() * 6, w: rnd(3) ? 8 : 12, c: COL[rnd(COL.length)], life: 3 + Math.random() * 2.5 });
+    }
+    if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); }
+  } };
+})();
+
+document.fonts?.load('16px "Press Start 2P"'); // ready before the foil labels are drawn
+// ---- Buttons --------------------------------------------------------------
+$('heroArt').innerHTML = half('L', 0) + half('R', 0);
+$('make').onclick = host;
+$('joinForm').onsubmit = e => { e.preventDefault(); $('code').blur(); join($('code').value); };
+$('solo').onclick = () => { role = 's'; g = fresh(); clearInterval(ticker); ticker = setInterval(tick, 50); startPull(1 + rnd(1e9), rnd(1e9)); };
+$('pull').addEventListener('pointerdown', tap);
+$('again').onclick = () => {
+  if (role === 's') return startPull(1 + rnd(1e9), rnd(1e9));
+  g.want = true; $('again').disabled = true; send(); maybeAgain();
+};
+$('playBack').onclick = () => { clearStage(); show('prize'); };
+document.querySelectorAll('[data-home]').forEach(b => b.onclick = goHome);
+document.addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+g = fresh();
+const fromLink = location.hash.slice(1);
+if (/^[a-z]{4}$/i.test(fromLink)) join(fromLink);
+addEventListener('hashchange', () => { const h = location.hash.slice(1); if (/^[a-z]{4}$/i.test(h) && h.toUpperCase() !== code) join(h); });

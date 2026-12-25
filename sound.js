@@ -1,0 +1,66 @@
+// All sounds are synthesised, so there is nothing to download.
+const Sound = (() => {
+  let ctx, noiseBuf, scr, slide;
+  function unlock() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!ctx) {
+      ctx = new AC();
+      noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+  }
+  // iPhones only accept some of these as "the user touched the page", so listen to all.
+  for (const e of ['pointerdown', 'pointerup', 'touchend', 'click']) addEventListener(e, unlock, true);
+  const live = () => ctx && ctx.state === 'running';
+
+  function env(vol, at, len) {
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, at);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+    g.connect(ctx.destination);
+    return g;
+  }
+  function noise(vol, len, freq, type = 'lowpass', delay = 0) {
+    const t = ctx.currentTime + delay, s = ctx.createBufferSource(), f = ctx.createBiquadFilter();
+    s.buffer = noiseBuf; s.loop = true; f.type = type; f.frequency.value = freq;
+    s.connect(f).connect(env(vol, t, len)); s.start(t, Math.random()); s.stop(t + len);
+  }
+  function tone(type, from, to, vol, len, delay = 0) {
+    const t = ctx.currentTime + delay, o = ctx.createOscillator();
+    o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
+    o.connect(env(vol, t, len)); o.start(t); o.stop(t + len);
+  }
+  return {
+    tap(tension) { if (live()) { tone('square', 160 + tension * 420, 90 + tension * 260, .09, .07); noise(.12, .04, 2500, 'bandpass'); } },
+    bang() {
+      if (!live()) return;
+      noise(1, .06, 9000); noise(.9, .4, 1400); tone('sine', 190, 38, .9, .35);
+      noise(.35, .3, 3500, 'highpass', .08);
+      // The underwhelming party horn.
+      tone('square', 330, 420, .1, .25, .7); tone('square', 420, 210, .1, .6, .95);
+    },
+    win() { if (live()) [523, 659, 784, 1047].forEach((f, i) => tone('square', f, f, .08, .12, i * .08)); },
+    boing() { if (live()) tone('square', 180, 620, .1, .2); },
+    plop() { if (live()) tone('square', 700, 160, .1, .2); },
+    scratch(on) {
+      if (!live()) return;
+      if (on && !scr) {
+        const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+        s.buffer = noiseBuf; s.loop = true; f.type = 'bandpass'; f.frequency.value = 4200; g.gain.value = .13;
+        s.connect(f).connect(g).connect(ctx.destination); s.start(); scr = s;
+      } else if (!on && scr) { scr.stop(); scr = null; }
+    },
+    slide(freq) {
+      if (!live()) return;
+      if (freq && !slide) {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'square'; o.frequency.value = freq; g.gain.value = .07;
+        o.connect(g).connect(ctx.destination); o.start(); slide = o;
+      } else if (freq) slide.frequency.setTargetAtTime(freq, ctx.currentTime, .02);
+      else if (slide) { slide.stop(); slide = null; }
+    },
+  };
+})();
