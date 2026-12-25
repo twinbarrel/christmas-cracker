@@ -8,7 +8,7 @@
 <meta name="description" content="A Christmas cracker for two phones. Tap together, bang together.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 
@@ -36,7 +36,6 @@
     <div class="code" id="codeShow"></div>
   </div>
   <p class="status" id="lobbyStatus" role="status"></p>
-  <button class="link" data-home>Back</button>
 </section>
 
 <section id="pull" class="screen">
@@ -76,16 +75,23 @@
   </div>
 </section>
 
+<button class="alt" id="homeBtn" aria-label="Home"></button>
+<div class="ticket" id="leave" role="dialog" aria-label="Leave?" hidden>
+  <p>Leave?</p>
+  <button class="alt" id="stay">No</button>
+  <button class="big" id="go">Yes</button>
+</div>
+
 <canvas id="confetti"></canvas>
 <div id="flash"></div>
 
 <script src="vendor/mqtt.min.js"></script>
 <script src="vendor/qrcode.js"></script>
-<script src="art.js?v=4"></script>
-<script src="sound.js?v=4"></script>
-<script src="link.js?v=4"></script>
-<script src="toys.js?v=4"></script>
-<script src="selfie.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="art.js?v=5"></script>
+<script src="sound.js?v=5"></script>
+<script src="link.js?v=5"></script>
+<script src="toys.js?v=5"></script>
+<script src="selfie.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

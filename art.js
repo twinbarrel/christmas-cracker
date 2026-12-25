@@ -176,6 +176,8 @@ const mugPix = Pix(26, 20).paint((x, y) => {
   return null;
 }).outline();
 
+const homeArt = () => sprite(['.....kk.....', '....krrk.kk.', '...krrrrkrk.', '..krrrrrrrk.', '.krrrrrrrrk.', 'krrrrrrrrrrk', 'kkkwwwwwwkkk', '..kwwyywwk..', '..kwwyywwk..', '..kwwyywwk..', '..kkkkkkkk..'], { k: INK, r: '#e8344a', w: '#fff8f3', y: '#c98a00' }).svg();
+
 const rodPix = Pix(12, 24).rect(5, 0, 2, 18, '#dfe3ee').rect(3, 18, 6, 5, '#e8344a').outline();
 const tubePix = Pix(12, 32).rect(3, 1, 6, 5, '#e8344a').rect(2, 6, 8, 25, '#ffc93c').rect(3, 6, 1, 25, '#ffefb8').rect(8, 6, 2, 25, '#c98a00').rect(4, 9, 4, 3, INK).outline();
 const whistleSvg = out => `<svg viewBox="0 0 12 54" shape-rendering="crispEdges" aria-hidden="true"><g transform="translate(0 ${20 + out})">${rodPix.cells()}</g>${tubePix.cells()}</svg>`;

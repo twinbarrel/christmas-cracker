@@ -75,6 +75,13 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#94606c}
 #play.wear #stage{max-width:560px;width:calc(100% - 8px);margin-top:4px;background:#2b0410;box-shadow:0 -4px 0 #2b0410,0 4px 0 #2b0410,4px 0 0 #2b0410,-4px 0 0 #2b0410;overflow:hidden}
 #stage canvas{position:absolute;inset:0;width:100%;height:100%}
 
+#homeBtn{position:fixed;z-index:3;top:calc(14px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left));width:48px;height:48px;padding:7px}
+#homeBtn svg{display:block;width:100%;height:100%}
+#home.on~#homeBtn{display:none}
+#prize h2,#play h2{max-width:calc(100% - 112px);min-height:44px;display:grid;align-content:center}
+#leave{position:fixed;z-index:4;top:calc(78px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left));width:auto;padding:12px 14px;display:grid;grid-template-columns:auto auto;gap:14px}
+#leave p{grid-column:1/-1;font:16px/1.4 "Press Start 2P",ui-monospace,monospace}
+
 #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:6}
 #flash.go{animation:flash .4s steps(4)}

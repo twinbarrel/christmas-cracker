@@ -12,21 +12,43 @@ let role = null, code = '', screen = 'home', g = {}, ticker = 0, sentAt = 0, ope
 const fresh = () => ({ round: 0, phase: 'lobby', tension: 0, seed: 0, mine: 0, theirs: 0, myTapAt: 0, theirTapAt: 0, want: false, theirWant: false, winner: '' });
 
 function show(id) {
-  screen = id;
+  screen = id; $('leave').hidden = true;
+  if (id !== 'home') enterGame();
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
 }
 
 // ---- Joining up -----------------------------------------------------------
-function goHome() {
-  Link.close(); clearInterval(ticker); role = null; g = fresh(); code = '';
-  history.replaceState(null, '', location.pathname + location.search);
+// Home is one history entry with a clean URL. Everything else shares a second entry on top of it,
+// marked { away }, so the phone's own back button always lands on home.
+let returning = false; // our own history.back() is on its way
+const away = () => !!history.state?.away;
+const homeUrl = () => location.pathname + location.search;
+function enterGame() {
+  const url = homeUrl() + (role === 'b' ? '#' + code : '');
+  if (!away()) history.replaceState(null, '', homeUrl());
+  history[away() ? 'replaceState' : 'pushState']({ away: true }, '', url);
+}
+function stepBack() { returning = true; history.back(); }
+function leaveGame() {
+  Link.close(); clearInterval(ticker); clearStage(); Sound.scratch(false);
+  role = null; g = fresh(); code = '';
   $('code').value = '';
   show('home'); slideTo(chosen, 'instant');
 }
+function goHome() {
+  leaveGame();
+  history.replaceState(history.state, '', homeUrl());
+  if (away()) stepBack();
+}
+addEventListener('popstate', () => {
+  if (returning) { returning = false; if (screen !== 'home') enterGame(); return; }
+  if (away()) { if (screen === 'home') stepBack(); return; } // forward button: that cracker is over
+  if (!location.hash && screen !== 'home') leaveGame(); // with a hash it is a new link, see hashchange
+});
 
 function connect(r, c) {
   role = r; code = c; g = fresh();
-  g.design = chosen; g.peer = ''; g.heardAt = 0; g.rtt = 0;
+  g.design = chosen; g.peer = ''; g.heardAt = 0; g.rtt = 0; g.visit = r === 'b' ? pick(6) : '';
   openedAt = performance.now();
   Link.open(code, role, r === 'a' ? hostHears : guestHears);
   clearInterval(ticker); ticker = setInterval(tick, 50);
@@ -47,7 +69,6 @@ function host() {
 function join(raw) {
   const c = String(raw).toUpperCase().replace(/[^A-Z]/g, '');
   if (c.length !== 4) { $('code').focus(); return; }
-  history.replaceState(null, '', location.href.split('#')[0] + '#' + c);
   connect('b', c);
 }
 
@@ -56,10 +77,11 @@ function hostHears(m) {
   if (g.peer && g.peer !== m.i) {
     // Let someone new in only if the first person has really gone.
     if (now - g.heardAt < 12000) return;
-    g.theirs = 0;
   }
-  const isNew = g.peer !== m.i;
-  g.peer = m.i; g.heardAt = now;
+  // The same person counts as new when they went home and came back: their taps start from 0 again.
+  const isNew = g.peer !== m.i || g.visit !== m.v;
+  if (isNew) g.theirs = 0;
+  g.peer = m.i; g.visit = m.v; g.heardAt = now;
   if (Number.isFinite(m.ec) && m.ec > 0) { const r = now - m.ec - (+m.eh || 0); if (r >= 0 && r < 3000) g.rtt = g.rtt ? g.rtt * .7 + r * .3 : r; }
   if (g.phase === 'lobby' || (isNew && g.phase === 'bang')) return newRound();
   if (g.phase === 'pull' && m.r === g.round) addTheirTaps(+m.n || 0);
@@ -71,7 +93,7 @@ function guestHears(m) {
   const now = performance.now();
   if (m.p && m.p !== me) { if (screen === 'lobby') g.taken = true; return; }
   g.heardAt = now; g.taken = false; g.hostTs = +m.ts || 0; g.hostTsAt = now;
-  if (m.p !== me) return;
+  if (m.p !== me || (m.v && m.v !== g.visit)) return; // not for us, or meant for our last visit
   g.theirWant = m.w === g.round;
   if (DESIGNS[m.d]) g.design = m.d; // the host's cracker is the one being pulled
   if (m.ph !== 'lobby' && m.r !== g.round && (screen === 'lobby' || screen === 'pull' || g.want)) startPull(+m.r, +m.sd || 0);
@@ -85,8 +107,8 @@ function guestHears(m) {
 
 function send() {
   sentAt = performance.now();
-  if (role === 'a') Link.send({ i: me, p: g.peer, r: g.round, ph: g.phase, t: +g.tension.toFixed(3), n: g.mine, ts: sentAt, sd: g.seed, d: g.design, w: g.want ? g.round : 0, wn: g.wn });
-  if (role === 'b') Link.send({ i: me, r: g.round, n: g.mine, ec: g.hostTs || 0, eh: g.hostTsAt ? sentAt - g.hostTsAt : 0, w: g.want ? g.round : 0 });
+  if (role === 'a') Link.send({ i: me, p: g.peer, v: g.visit, r: g.round, ph: g.phase, t: +g.tension.toFixed(3), n: g.mine, ts: sentAt, sd: g.seed, d: g.design, w: g.want ? g.round : 0, wn: g.wn });
+  if (role === 'b') Link.send({ i: me, v: g.visit, r: g.round, n: g.mine, ec: g.hostTs || 0, eh: g.hostTsAt ? sentAt - g.hostTsAt : 0, w: g.want ? g.round : 0 });
 }
 
 // ---- Pulling --------------------------------------------------------------
@@ -189,6 +211,7 @@ function tick() {
 // ---- Bang and prizes ------------------------------------------------------
 function bang() {
   if (screen !== 'pull') return;
+  $('leave').hidden = true;
   g.phase = 'bang'; g.want = false; g.theirWant = false;
   Sound.bang(); navigator.vibrate?.([90, 40, 200]);
   document.body.classList.remove('shake'); $('flash').classList.remove('go'); void document.body.offsetWidth;
@@ -374,6 +397,15 @@ $('snap').onclick = snap;
 $('retake').onclick = () => wear(myCrown);
 $('save').onclick = save;
 $('playBack').onclick = () => { clearStage(); show('prize'); };
+$('homeBtn').innerHTML = homeArt();
+// While pulling, a stray tap must not end the game, so ask first.
+let askedAt = 0;
+$('homeBtn').onclick = () => {
+  if (screen !== 'pull') return goHome();
+  if (g.phase === 'pull' && $('leave').hidden) { $('leave').hidden = false; askedAt = performance.now(); }
+};
+$('stay').onclick = () => { $('leave').hidden = true; };
+$('go').onclick = () => { if (performance.now() - askedAt > 400) goHome(); };
 document.querySelectorAll('[data-home]').forEach(b => b.onclick = goHome);
 document.addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
 document.addEventListener('gesturestart', e => e.preventDefault());
@@ -381,4 +413,5 @@ document.addEventListener('gesturestart', e => e.preventDefault());
 g = fresh();
 const fromLink = location.hash.slice(1);
 if (/^[a-z]{4}$/i.test(fromLink)) join(fromLink);
-addEventListener('hashchange', () => { const h = location.hash.slice(1); if (/^[a-z]{4}$/i.test(h) && h.toUpperCase() !== code) join(h); });
+else if (away()) stepBack(); // reloaded part way through
+addEventListener('hashchange', () => { const h = location.hash.slice(1); if (/^[a-z]{4}$/i.test(h) && h.toUpperCase() !== code && !away()) join(h); });
