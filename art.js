@@ -34,7 +34,6 @@ const JOKES = [
   ['Why did the parsnip win an award?', 'It was outstanding in its field.'],
   ['What do angry mice send each other in December?', 'Cross-mouse cards.'],
   ['Why did nobody bid for the reindeer?', 'It was two deer.'],
-  ['What is the best thing to put into a Christmas dinner?', 'Your teeth.'],
   ['Why did the fairy lights fail their exam?', 'They weren\'t very bright.'],
   ['What did the trifle say to the cheeseboard?', 'You\'re not even my final layer.'],
 ];
