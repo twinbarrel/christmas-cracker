@@ -209,7 +209,7 @@ function tick() {
   }
   if (screen === 'lobby') {
     const waited = now - openedAt;
-    $('lobbyStatus').textContent = g.taken ? 'Two people already have that cracker. Start a new one'
+    $('lobbyStatus').textContent = g.taken ? 'That cracker is already being pulled'
       : !Link.up() ? (waited > 9000 ? 'Can\'t get online. Check your signal' : 'Connecting…')
       : role === 'a' ? 'Waiting for them…'
       : waited > 9000 ? 'Can\'t find that cracker. Check the code' : 'Finding the cracker…';
