@@ -31,7 +31,7 @@ function enterGame() {
 function stepBack() { returning = true; history.back(); }
 function leaveGame() {
   Link.close(); clearInterval(ticker); clearStage(); Sound.scratch(false);
-  Ring.reset(); role = null; g = fresh(); code = '';
+  role = null; g = fresh(); code = '';
   $('code').value = '';
   show('home'); slideTo(chosen, 'instant');
 }
@@ -47,7 +47,6 @@ addEventListener('popstate', () => {
 });
 
 function connect(r, c) {
-  Ring.reset();
   role = r; code = c; g = fresh();
   g.design = chosen; g.peer = ''; g.heardAt = 0; g.rtt = 0; g.visit = r === 'b' ? pick(6) : '';
   openedAt = performance.now();
@@ -74,7 +73,6 @@ function join(raw) {
 }
 
 function hostHears(m) {
-  if (Ring.active()) return Ring.hostHears(m);
   const now = performance.now();
   if (g.peer && g.peer !== m.i) {
     // Let someone new in only if the first person has really gone.
@@ -92,7 +90,6 @@ function hostHears(m) {
 }
 
 function guestHears(m) {
-  if (m.ring || Ring.active()) return Ring.guestHears(m);
   const now = performance.now();
   if (m.p && m.p !== me) { if (screen === 'lobby') g.taken = true; return; }
   g.heardAt = now; g.taken = false; g.hostTs = +m.ts || 0; g.hostTsAt = now;
@@ -134,6 +131,7 @@ function startPull(round, seed) {
   Object.assign(g, { round, seed, phase: 'pull', tension: 0, pulls: [0, 0], mine: 0, theirs: 0, myTapAt: 0, theirTapAt: 0, want: false, theirWant: false, wn: '', winner: '' });
   if (stopToy) { stopToy(); stopToy = null; }
   const rope = $('rope'), look = g.design | 0;
+  $('pull').classList.toggle('one', role === 's');
   rope.className = 'rope ' + (role === 's' ? 'soloR' : 'duo');
 rope.innerHTML = role === 's' ? `<div class="half" data-x="-1" data-y="0">${half('L', look)}</div><div class="half" data-x="1" data-y="0">${half('R', look)}</div>`
     : `<div class="half" data-x="0" data-y="1">${half('up', look)}</div>`;
@@ -158,7 +156,6 @@ function addTheirTaps(n) {
 function tap(e) {
   if (g.phase !== 'pull') return;
   e.preventDefault();
-  if (Ring.active()) return Ring.tap(e);
   const now = performance.now();
   if (role === 's') {
     if (e.clientX < innerWidth / 2) { g.mine++; g.myTapAt = now; addTension(1, g.theirTapAt, 0); }
@@ -169,7 +166,8 @@ function tap(e) {
   }
   Sound.tap(g.tension); navigator.vibrate?.(12);
   impact(e.clientX, e.clientY); g.kick = 1;
-  checkBang(); draw();
+  checkBang();
+  if (g.phase === 'pull') draw(); // a redraw now would cancel the halves flying apart
 }
 
 // Plays the impact frames under the finger, bigger as the cracker gets tighter.
@@ -186,6 +184,7 @@ function checkBang() {
   if (role === 'b' || g.phase !== 'pull' || g.tension < 1) return;
   g.phase = 'bang';
   g.wn = g.pulls[0] > g.pulls[1] ? 'a' : g.pulls[0] < g.pulls[1] ? 'b' : 't';
+  if (role === 's' && g.wn === 't') g.wn = g.myTapAt > g.theirTapAt ? 'a' : 'b'; // even on one phone: the tap that snapped it wins
   g.winner = { a: 'me', b: 'them', t: 'tie' }[g.wn];
   if (role === 's') return bang();
   send();
@@ -210,7 +209,7 @@ function tick() {
   if (screen === 'lobby') {
     const waited = now - openedAt;
     $('lobbyStatus').textContent = g.taken ? 'That cracker is already being pulled'
-      : !Link.up() ? (waited > 9000 ? 'Can\'t get online. Check your signal' : 'Connecting…')
+      : !Link.up() ? (waited > 9000 ? 'Can\'t get online. Check your signal, or go back and pull one solo' : 'Connecting…')
       : role === 'a' ? 'Waiting for them…'
       : waited > 9000 ? 'Can\'t find that cracker. Check the code' : 'Finding the cracker…';
   }
@@ -241,7 +240,8 @@ function bang() {
   Confetti.burst(innerWidth / 2, role === 's' ? innerHeight * .4 : 0);
   document.querySelectorAll('#rope .half').forEach(h => {
     h.style.transition = 'transform .6s steps(9)';
-    h.style.transform = `translate(${h.dataset.x * innerWidth}px,${h.dataset.y * innerHeight}px)`;
+const won = role === 's' && (h.dataset.x < 0) === (g.winner === 'me'); // on one phone the winning half stays, in the middle
+    h.style.transform = won ? `translate(${-h.dataset.x * h.offsetWidth / 2}px,0) scale(1.25)` : `translate(${h.dataset.x * innerWidth}px,${h.dataset.y * innerHeight}px)`;
   });
   const word = document.createElement('div'); word.className = 'bang'; word.textContent = 'BANG!'; $('rope').append(word);
   const round = g.round;
@@ -249,11 +249,11 @@ function bang() {
 }
 
 // Both phones share the seed. Taking neighbouring places means the pair never match.
-const deal = (list, seed, salt) => list[(Math.floor(seed / salt) + (Ring.active() ? Ring.shift(list.length) : role === 'b' ? 1 : 0)) % list.length];
+const deal = (list, seed, salt) => list[(Math.floor(seed / salt) + (role === 'b' ? 1 : 0)) % list.length];
 
 function prizes() {
   const toy = deal(TOYS, g.seed, 1), crown = deal(CROWNS, g.seed, 7), joke = deal(JOKES, g.seed, 53), fact = deal(FACTS, g.seed, 1009);
-  $('prizeTitle').textContent = Ring.active() ? 'Your prizes' : role === 's' ? 'You beat yourself!' : g.winner === 'me' ? 'You got the big half!' : g.winner === 'tie' ? 'A perfect tie!' : 'You got the small half!';
+  $('prizeTitle').textContent = role === 's' ? (g.winner === 'me' ? 'Left wins!' : 'Right wins!') : g.winner === 'me' ? 'You got the big half!' : g.winner === 'tie' ? 'A perfect tie!' : 'You got the small half!';
   $('prizeStatus').textContent = '';
   Selfie.load();
   $('after').hidden = true; $('again').disabled = false;
@@ -416,10 +416,10 @@ shelf.onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (
 new ResizeObserver(() => { if (shelf.offsetWidth) slideTo(chosen, 'instant'); }).observe(shelf); // keep the same cracker when the phone turns
 $('make').onclick = host;
 $('joinForm').onsubmit = e => { e.preventDefault(); $('code').blur(); join($('code').value); };
+$('solo').onclick = () => { role = 's'; g = fresh(); g.design = chosen; clearInterval(ticker); ticker = setInterval(tick, 50); startPull(1 + rnd(1e9), rnd(1e9)); };
 $('pull').addEventListener('pointerdown', tap);
 $('again').onclick = () => {
   if (role === 's') return startPull(1 + rnd(1e9), rnd(1e9));
-  if (Ring.active()) return Ring.again();
   g.want = true; $('again').disabled = true; send(); maybeAgain();
 };
 $('snap').onclick = snap;

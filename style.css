@@ -120,7 +120,9 @@ button:disabled{transform:translateY(4px);filter:brightness(.72)}
   #pull .rope{grid-area:1/1/5/2;height:100%}
   #pull .top{grid-area:2/2;padding:0 8px}#pull .status{grid-area:3/2;margin-top:12px}
   .duo .half{padding:0 0 6px}
-  .soloR .half{width:50%}
+  #pull.one.on{display:flex;gap:4px;padding-inline:0}
+  #pull.one .rope{height:auto}#pull.one .top{padding:0 84px}#pull.one .status{margin:0}
+  .soloR .half{width:min(50vw,72vh)}
 
   #prize.on{display:grid;grid-template:auto minmax(0,1fr) minmax(0,1fr)/minmax(0,1fr) auto;align-items:center;justify-items:center}
   #prize h2{grid-area:1/1/2/3}
@@ -139,65 +141,4 @@ button:disabled{transform:translateY(4px);filter:brightness(.72)}
   #play .sub{font-size:20px;line-height:1}
   #play #stage{grid-area:1/2/7/3;height:100%;max-width:none}
   #play.wear #stage{height:calc(100% - 8px);max-width:none;margin:0}
-}
-
-/* Whole table. Everything is sized to the visible part of the screen, whichever way up the phone is. */
-#seats{display:none}
-#lobby.ring #seats{display:flex;justify-content:center;gap:8px;width:100%;max-width:380px}
-#seats span{flex:0 1 40px;padding-bottom:6px;border-bottom:4px solid #0000}
-#seats .me{border-color:var(--gold)}
-#seats svg{display:block;width:100%}
-#seats .gone,.who.gone{opacity:.35}
-@supports(height:100dvh){#lobby.ring,#pull.ring{bottom:auto;height:100dvh}}
-#lobby.ring{gap:12px}
-#lobby.ring #qr svg{width:min(50vw,28vh,240px)}
-#ringGo{min-width:140px;flex:none}
-#ringGo:disabled{opacity:.5}
-
-#pull.ring{overflow:hidden}
-#pull.ring .meter{height:24px}
-#pull.ring .top .meter{display:none}
-#pull.ring #pullTitle{min-height:1.4em}
-#pull.ring .rope{align-items:stretch}
-#pull.ring .rope::before{display:none}
-#pull.ring .side{flex:1 1 50%;display:flex;flex-direction:column;justify-content:center;gap:26px}
-#pull.ring .side:first-child{border-right:4px dashed var(--deep)}
-#pull.ring .side .half{width:100%}
-#pull.ring .side .meter{margin:0 14px;order:1}
-#pull.ring .side .meter::after{background:repeating-linear-gradient(90deg,#0000 0 calc(8.3333% - 4px),#2b0410 calc(8.3333% - 4px) 8.3333%)}
-#pull.ring .meter.full i{background:#5cc254}
-.who{width:64px;flex:none;margin:0 14px;align-self:flex-start}
-.side:last-child .who{align-self:flex-end}
-.who svg{display:block;width:100%}
-.who.tapping{animation:ringhop .3s steps(2) infinite}
-@keyframes ringhop{50%{transform:translateY(-6px)}}
-
-@media(orientation:landscape) and (max-height:540px){
-#pull.ring{padding:0;display:none}
-#pull.ring.on{display:flex}
-#pull.ring .rope{flex:1;width:100%;height:100%}
-/* Crown and meter share one row along the top; the cracker takes all the rest. */
-#pull.ring .side{display:grid;grid-template:48px minmax(0,1fr)/auto minmax(0,1fr);align-items:center;gap:8px 14px;padding:calc(14px + env(safe-area-inset-top)) 0 calc(8px + env(safe-area-inset-bottom))}
-#pull.ring .side:first-child{padding-left:env(safe-area-inset-left)}
-#pull.ring .side:last-child{padding-right:env(safe-area-inset-right);grid-template-columns:minmax(0,1fr) auto}
-#pull.ring .side .who{width:52px;margin:0;grid-row:1;align-self:center}
-#pull.ring .side:first-child .who{margin-left:80px}
-#pull.ring .side:last-child .who{margin-right:18px;grid-column:2}
-#pull.ring .side .meter{margin:0 18px 0 0;grid-row:1}
-#pull.ring .side:last-child .meter{margin:0 0 0 18px;grid-column:1}
-#pull.ring .side .half{grid-row:2;grid-column:1/-1;height:100%;min-height:0}
-#pull.ring .top,#pull.ring #pullStatus{position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));width:max-content;max-width:90%;margin:auto;padding:4px 12px;background:var(--ink);pointer-events:none}
-#pull.ring .top:has(h2:empty),#pull.ring #pullStatus:empty{display:none}
-#pull.ring #pullTitle{font-size:16px}
-
-/* The home button is top left, so the QR goes on the right. */
-#lobby.ring.on{display:grid;grid-template:auto auto auto auto/minmax(0,1fr) auto;align-content:center;justify-items:center;gap:10px 18px;padding:calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
-#lobby.ring h2{grid-area:1/1;font-size:16px;margin:0 56px}
-#lobby.ring #seats{grid-area:2/1}
-#lobby.ring #ringGo{grid-area:3/1}
-#lobby.ring #lobbyStatus{grid-area:4/1;min-height:1.15em}
-#lobby.ring #hostBits{grid-area:1/2/5/3;column-gap:12px;padding:12px}
-#lobby.ring #qr svg{width:min(100vh - 56px,28vw,260px);width:min(100dvh - 56px - env(safe-area-inset-bottom),28vw,260px)}
-#lobby.ring #hostBits p{max-width:116px}
-#lobby.ring .code{font-size:26px}
 }
