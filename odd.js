@@ -198,7 +198,7 @@ const Odd = (() => {
     if (kind(g.seed) !== 'pfft' || spent?.()) return false;
     const on = fizz = sameRound(), was = screen;
     Sound.pfft(); puff(...mouth(cx, cy));
-    g.tension = g.kick = 0; $('fill').style.transform = 'scaleX(0)';
+    g.tension = g.kick = 0;
     document.querySelectorAll('#rope .half').forEach(h => { if (!calm()) h.style.transition = 'transform .5s steps(5)'; h.style.transform = 'none'; });
     setTimeout(() => {
       if (fizz !== on) return;

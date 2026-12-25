@@ -194,10 +194,9 @@ function checkBang() {
 function draw() {
   const t = g.tension, wob = Math.min(1, t * 1.4), kick = (g.kick || 0) * 16;
   g.kick = kick > 4 ? g.kick * .6 : 0; // each tap yanks the cracker, then it springs back
-  $('fill').style.transform = `scaleX(${Math.round(t * 16) / 16})`;
-  $('pull').style.setProperty('--heat', role === 's' ? (t ** 1.4 * .95).toFixed(3) : 0); // on one phone the screen glows white-hot instead of a meter
+  $('pull').style.setProperty('--heat', (t ** 1.4 * .95).toFixed(3)); // the screen glows white-hot as the cracker gets tighter
   document.querySelectorAll('#rope .half').forEach(h => {
-    const jolt = () => Math.round((Math.random() - .5) * wob * 3) * 4, d = Math.round(t * h.offsetWidth * (role === 's' ? .2 : .16) / 4) * 4 + Math.round(kick / 4) * 4;
+    const jolt = () => Math.round((Math.random() - .5) * wob * 3) * 4, d = Math.round(t * (role === 's' ? h.offsetWidth * .2 : Math.min(h.offsetWidth, h.offsetHeight * .7) * .16) / 4) * 4 + Math.round(kick / 4) * 4;
     h.style.transform = `translate(${h.dataset.x * d + jolt()}px,${h.dataset.y * d + jolt()}px)`;
   });
 }
