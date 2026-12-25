@@ -99,7 +99,7 @@ function startPull(round, seed) {
   rope.className = 'rope ' + (role === 's' ? 'soloR' : 'duo');
 rope.innerHTML = role === 's' ? `<div class="half" data-x="-1" data-y="0">${half('L', look)}</div><div class="half" data-x="1" data-y="0">${half('R', look)}</div>`
     : `<div class="half" data-x="0" data-y="1">${half('up', look)}</div>`;
-  $('pullTitle').textContent = role === 's' ? 'Tap both ends!' : 'Phones top to top, then both tap!';
+  $('pullTitle').textContent = role === 's' ? 'Tap both ends!' : 'Keep phones a hand apart. Both tap!';
   $('pullStatus').textContent = '';
   show('pull'); draw();
 }
