@@ -26,8 +26,10 @@ const Selfie = (() => {
     const video = document.createElement('video'), cv = document.createElement('canvas'), x = cv.getContext('2d');
     video.muted = true; video.playsInline = true; video.setAttribute('playsinline', '');
     stage.append(cv);
-    const hat = crownPix(crown).canvas();
-    let stream = null, dead = false, raf = 0, face = null, at = null, seen = 0, lastFrame = -1, stamp = 0;
+    // The person's own crown first, then the other colours for whoever else is in the picture.
+    const own = CROWNS.indexOf(crown), hats = CROWNS.map((_, i) => crownPix(CROWNS[(own + i) % CROWNS.length]).canvas());
+    let heads = []; // { x, y, w, a, seen, hat }, one per face, kept from frame to frame so that nobody swaps crowns
+    let stream = null, dead = false, raf = 0, face = null, lastFrame = -1, stamp = 0;
     load().then(f => { face = f; });
     const stop = () => { dead = true; cancelAnimationFrame(raf); stream?.getTracks().forEach(t => t.stop()); video.srcObject = null; };
 
@@ -40,6 +42,45 @@ const Selfie = (() => {
       } catch (e) { if (!dead) { stop(); cv.remove(); onFail(); } }
     }
 
+    // The tracker sees a tiny copy of what it is given, so it misses people at the back. As well as the whole
+    // picture, each frame looks closely at one part of it in turn, and at heads the whole picture missed.
+    const lens = document.createElement('canvas'), lx = lens.getContext('2d', { willReadFrequently: true });
+    lens.width = lens.height = 256;
+    let turn = 0;
+    function look(px, py, size) {
+      lx.drawImage(video, px, py, size, size, 0, 0, 256, 256);
+      return face.detectForVideo(lens, ++stamp).detections
+        .filter(({ keypoints: k, boundingBox: b, categories: c }) => k.length >= 6 && c[0].score > .75 && b.originX > 3 && b.originY > 3 && b.originX + b.width < 253 && b.originY + b.height < 253) // not cut off by the edge
+        .map(d => { const f = fit(d, size, size); return { ...f, x: f.x + px, y: f.y + py }; });
+    }
+    function find(vw, vh) {
+      const found = face.detectForVideo(video, ++stamp).detections.filter(d => d.keypoints.length >= 6).map(d => fit(d, vw, vh));
+      const add = list => { for (const f of list) if (!found.some(o => Math.hypot(o.x - f.x, o.y - f.y) < Math.max(o.w, f.w) * .5)) found.push(f); };
+      const missed = heads.filter(p => !found.some(o => Math.hypot(o.x - p.x, o.y - p.y) < p.w * .5)).slice(0, 5);
+      for (const p of missed) { const size = Math.min(p.w * 2.6, vw, vh); add(look(Math.max(0, Math.min(vw - size, p.x - size / 2)), Math.max(0, Math.min(vh - size, p.y + p.w * .3 - size / 2)), size)); }
+      const size = Math.min(vw, vh) * .75, cols = Math.ceil((vw - size) / (size * .65)) + 1, rows = Math.ceil((vh - size) / (size * .65)) + 1, n = turn++ % (cols * rows);
+      add(look((vw - size) * (n % cols) / (cols - 1), (vh - size) * Math.floor(n / cols) / (rows - 1), size));
+      return found;
+    }
+
+    // Matches the faces just found to the heads already wearing crowns, nearest first.
+    function follow(found, now) {
+      heads = heads.filter(p => now - p.seen < 700);
+      const pairs = found.flatMap(to => heads.map(p => ({ to, p, far: Math.hypot(to.x - p.x, to.y - p.y) / to.w }))).filter(q => q.far < .8).sort((a, b) => a.far - b.far);
+      const used = new Set();
+      for (const { to, p, far } of pairs) {
+        if (used.has(to) || used.has(p)) continue;
+        used.add(to).add(p);
+        const k = far > .3 || now - p.seen > 500 ? 1 : .45;
+        for (const v of ['x', 'y', 'w', 'a']) p[v] += (to[v] - p[v]) * k;
+        p.seen = now;
+      }
+      for (const to of found.filter(f => !used.has(f)).sort((a, b) => b.w - a.w)) {
+        const worn = new Set(heads.map(p => p.hat)), free = hats.findIndex((_, i) => !worn.has(i));
+        heads.push({ ...to, seen: now, hat: free < 0 ? heads.length % hats.length : free });
+      }
+    }
+
     function frame(now) {
       if (dead) return;
       raf = requestAnimationFrame(frame);
@@ -48,22 +89,17 @@ const Selfie = (() => {
       const H = 1080, W = Math.round(H * sw / sh);
       if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
       if (face && video.currentTime !== lastFrame) {
-        lastFrame = video.currentTime; stamp = Math.max(stamp + 1, Math.round(now));
-        let best = null;
-        try { for (const d of face.detectForVideo(video, stamp).detections) if (d.keypoints.length >= 6 && (!best || d.boundingBox.width > best.boundingBox.width)) best = d; } catch (e) { console.warn(e); }
-        if (best) {
-          const to = fit(best, vw, vh), k = !at || now - seen > 500 || Math.hypot(to.x - at.x, to.y - at.y) > to.w * .3 ? 1 : .45;
-          at = at ? { x: at.x + (to.x - at.x) * k, y: at.y + (to.y - at.y) * k, w: at.w + (to.w - at.w) * k, a: at.a + (to.a - at.a) * k } : to;
-          seen = now;
-        }
+        lastFrame = video.currentTime; stamp = Math.max(stamp, Math.round(now));
+        try { follow(find(vw, vh), now); } catch (e) { console.warn(e); }
       }
       // Fill the frame, mirrored like a mirror.
       const s = Math.max(W / vw, H / vh);
       x.setTransform(-s, 0, 0, s, W / 2 + vw * s / 2, H / 2 - vh * s / 2);
       x.imageSmoothingEnabled = true; x.drawImage(video, 0, 0, vw, vh);
-      if (at && now - seen < 700) {
-        x.translate(at.x, at.y); x.rotate(at.a); x.imageSmoothingEnabled = false;
-        const h = at.w * hat.height / hat.width; x.drawImage(hat, -at.w / 2, -h, at.w, h);
+      x.imageSmoothingEnabled = false;
+      for (const p of heads) {
+        const hat = hats[p.hat], tall = p.w * hat.height / hat.width;
+        x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.drawImage(hat, -p.w / 2, -tall, p.w, tall); x.restore();
       }
       x.setTransform(1, 0, 0, 1, 0, 0);
     }
@@ -72,7 +108,7 @@ const Selfie = (() => {
       stop,
       ready: () => !!stream && !!cv.width && lastFrame !== -1,
       snap: () => new Promise(done => { stop(); cv.toBlob(done, 'image/jpeg', .92); }),
-      tracking: () => !!at && performance.now() - seen < 700,
+      tracking: () => heads.length,
     };
   }
   return { load, start };
