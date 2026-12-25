@@ -83,3 +83,29 @@ body.shake .screen.on{animation:shake .45s steps(5)}
 @keyframes shake{20%{transform:translate(-12px,8px)}40%{transform:translate(11px,-9px)}60%{transform:translate(-7px,5px)}80%{transform:translate(4px,-3px)}}
 @media(prefers-reduced-motion:reduce){body.shake .screen.on,#flash.go,.bang{animation:none}}
 @media(max-height:560px){.hero{display:none}#home{justify-content:center}}
+
+/* Round the table */
+#seats{display:none}
+.ring #seats{display:flex;justify-content:center;gap:8px;width:100%;max-width:380px}
+#seats span{flex:0 1 40px;padding-bottom:6px;border-bottom:4px solid #0000}
+#seats .me{border-color:var(--gold)}
+#seats svg{display:block;width:100%}
+.gone{opacity:.35}
+#lobby.ring{gap:12px}
+.ring #qr svg{width:min(50vw,28vh,240px)}
+#ringGo{min-width:140px}
+#ringGo:disabled{opacity:.5}
+.ringed{align-items:stretch}
+.ringed::before{display:none}
+.ringed~.top .meter{display:none}
+.side{flex:1 1 50%;display:flex;flex-direction:column;justify-content:center;gap:26px}
+.side:first-child{border-right:4px dashed var(--deep)}
+.side .half{width:100%}
+.side .meter{margin:0 14px}
+.side .meter::after{background:repeating-linear-gradient(90deg,#0000 0 calc(8.3333% - 4px),#2b0410 calc(8.3333% - 4px) 8.3333%)}
+.side .meter.full i{background:#5cc254}
+.who{width:64px;margin:0 14px;align-self:flex-start}
+.side:last-child .who{align-self:flex-end}
+.who svg{display:block;width:100%}
+.who.tapping{animation:hop .3s steps(2) infinite}
+@keyframes hop{50%{transform:translateY(-8px)}}
