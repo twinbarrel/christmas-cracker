@@ -243,7 +243,7 @@ function bang() {
   document.querySelectorAll('#rope .half').forEach(h => {
     h.style.transition = 'transform .6s steps(9)';
 const won = role === 's' && (h.dataset.x < 0) === (g.winner === 'me'); // on one phone the winning half stays, in the middle
-    h.style.transform = won ? `translate(${-h.dataset.x * h.offsetWidth / 2}px,0) scale(1.25)` : `translate(${h.dataset.x * innerWidth}px,${h.dataset.y * innerHeight}px)`;
+    h.style.transform = won ? `translate(${-h.dataset.x * h.offsetWidth / 2}px,0) scale(var(--win, 1.25))` : `translate(${h.dataset.x * innerWidth}px,${h.dataset.y * innerHeight}px)`;
   });
   const word = document.createElement('div'); word.className = 'bang'; word.textContent = 'BANG!'; $('rope').append(word);
   const round = g.round;
@@ -280,23 +280,35 @@ function prizes() {
 function foil(panel, label, colour, done) {
   const old = panel.querySelector('canvas'), cv = old.cloneNode(); old.replaceWith(cv); cv.className = '';
   const under = panel.querySelector('.under'); under.inert = true;
-  const w = panel.clientWidth, h = panel.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2), x = cv.getContext('2d');
-  cv.width = w * dpr; cv.height = h * dpr; x.scale(dpr, dpr);
-  // Dithered foil, rubbed off one chunky pixel at a time.
-  const S = 8, N = Math.ceil(w / S), M = Math.ceil(h / S), hit = new Set();
-  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) {
-    const band = (i + j) % 14;
-    x.fillStyle = band < 2 || (band < 4 && (i + j * 3) % 2) ? '#fff8f3' : colour;
-    x.fillRect(i * S, j * S, S, S);
-    if ((i * 7 + j * 13) % 29 === 0) { x.fillStyle = '#ffffff'; x.fillRect(i * S + 2, j * S + 2, 4, 4); }
+  const x = cv.getContext('2d'), S = 8;
+  let w = 0, h = 0, N = 0, M = 0, hit = new Set(), last = null, over = false, prev = null, speed = 0;
+  // Dithered foil, rubbed off one chunky pixel at a time. Painted afresh when the phone turns, so the label
+  // never stretches, with the same parts of the panel still scratched off.
+  function paint() {
+    const W = panel.clientWidth, H = panel.clientHeight;
+    if (!W || !H || over || (W === w && H === h)) return;
+    const was = { N, M, hit }, dpr = Math.min(devicePixelRatio || 1, 2);
+    w = W; h = H; N = Math.ceil(w / S); M = Math.ceil(h / S); hit = new Set(); last = null;
+    cv.width = w * dpr; cv.height = h * dpr; x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) {
+      const band = (i + j) % 14;
+      x.fillStyle = band < 2 || (band < 4 && (i + j * 3) % 2) ? '#fff8f3' : colour;
+      x.fillRect(i * S, j * S, S, S);
+      if ((i * 7 + j * 13) % 29 === 0) { x.fillStyle = '#ffffff'; x.fillRect(i * S + 2, j * S + 2, 4, 4); }
+    }
+    x.font = '16px "Press Start 2P", monospace'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const tw = Math.ceil(x.measureText(label).width / 2) + 10;
+    x.fillStyle = INK; x.fillRect(w / 2 - tw, h / 2 - 16, tw * 2, 32); x.fillStyle = '#fff8f3'; x.fillText(label, w / 2, h / 2 + 1);
+    if (was.hit.size) for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) {
+      if (was.hit.has(Math.floor((i + .5) / N * was.N) * was.M + Math.floor((j + .5) / M * was.M))) { hit.add(i * M + j); x.clearRect(i * S, j * S, S, S); }
+    }
   }
-  x.font = '16px "Press Start 2P", monospace'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  const tw = Math.ceil(x.measureText(label).width / 2) + 10;
-  x.fillStyle = INK; x.fillRect(w / 2 - tw, h / 2 - 16, tw * 2, 32); x.fillStyle = '#fff8f3'; x.fillText(label, w / 2, h / 2 + 1);
+  paint();
+  const turned = new ResizeObserver(() => cv.isConnected && !over ? paint() : turned.disconnect());
+  turned.observe(panel);
 
-  let last = null, over = false, prev = null, speed = 0;
   const rub = e => {
-    const r = cv.getBoundingClientRect(), p = [(e.clientX - r.left) * w / r.width, (e.clientY - r.top) * h / r.height], a = last || p; // scaled, as the phone may have been turned since
+    const r = cv.getBoundingClientRect(), p = [(e.clientX - r.left) * w / r.width, (e.clientY - r.top) * h / r.height], a = last || p;
     const steps = Math.ceil(Math.hypot(p[0] - a[0], p[1] - a[1]) / 8) || 1;
     for (let s = 0; s <= steps; s++) {
       const ci = (a[0] + (p[0] - a[0]) * s / steps) / S - .5, cj = (a[1] + (p[1] - a[1]) * s / steps) / S - .5;
@@ -441,6 +453,7 @@ $('homeBtn').onclick = () => {
 $('stay').onclick = () => { $('leave').hidden = true; };
 $('go').onclick = () => { if (performance.now() - askedAt > 400) goHome(); };
 document.querySelectorAll('[data-home]').forEach(b => b.onclick = goHome);
+for (const e of ['resize', 'orientationchange']) addEventListener(e, () => setTimeout(() => { if (document.activeElement !== $('code')) scrollTo(0, 0); }, 100)); // Safari can leave a turned page scrolled under its bar
 document.addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
 document.addEventListener('gesturestart', e => e.preventDefault());
 
