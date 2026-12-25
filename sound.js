@@ -46,13 +46,25 @@ const Sound = (() => {
     win() { if (live()) [523, 659, 784, 1047].forEach((f, i) => tone('square', f, f, .08, .12, i * .08)); },
     boing() { if (live()) tone('square', 180, 620, .1, .2); },
     plop() { if (live()) tone('square', 700, 160, .1, .2); },
-    scratch(on) {
+    // Takes the finger's speed in CSS pixels per millisecond, or false to stop. Foil: faster is louder and brighter.
+    scratch(speed) {
+      if (speed === false) {
+        if (!scr) return;
+        const t = ctx.currentTime;
+        scr.g.gain.cancelScheduledValues(t); scr.g.gain.setTargetAtTime(0, t, .015); scr.s.stop(t + .12); scr = null;
+        return;
+      }
       if (!live()) return;
-      if (on && !scr) {
+      const t = ctx.currentTime, k = Math.min(1, speed / 2), vary = n => 1 + (Math.random() * 2 - 1) * n;
+      if (!scr) {
         const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-        s.buffer = noiseBuf; s.loop = true; f.type = 'bandpass'; f.frequency.value = 4200; g.gain.value = .13;
-        s.connect(f).connect(g).connect(ctx.destination); s.start(); scr = s;
-      } else if (!on && scr) { scr.stop(); scr = null; }
+        s.buffer = noiseBuf; s.loop = true; f.type = 'bandpass'; f.frequency.value = 2400; g.gain.value = 0;
+        s.connect(f).connect(g).connect(ctx.destination); s.start(t, Math.random()); scr = { s, f, g };
+      }
+      scr.f.frequency.setTargetAtTime((2400 + 2800 * k) * vary(.15), t, .03);
+      scr.g.gain.cancelScheduledValues(t);
+      scr.g.gain.setTargetAtTime(.055 * Math.sqrt(k) * vary(.25), t, .025);
+      scr.g.gain.setTargetAtTime(0, t + .06, .05); // a finger held still sends nothing, so fade unless another move comes
     },
     slide(freq) {
       if (!live()) return;

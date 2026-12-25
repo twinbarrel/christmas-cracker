@@ -131,6 +131,7 @@ function startPull(round, seed) {
   Object.assign(g, { round, seed, phase: 'pull', tension: 0, pulls: [0, 0], mine: 0, theirs: 0, myTapAt: 0, theirTapAt: 0, want: false, theirWant: false, wn: '', winner: '' });
   if (stopToy) { stopToy(); stopToy = null; }
   const rope = $('rope'), look = g.design | 0;
+  $('pull').classList.toggle('one', role === 's');
   rope.className = 'rope ' + (role === 's' ? 'soloR' : 'duo');
 rope.innerHTML = role === 's' ? `<div class="half" data-x="-1" data-y="0">${half('L', look)}</div><div class="half" data-x="1" data-y="0">${half('R', look)}</div>`
     : `<div class="half" data-x="0" data-y="1">${half('up', look)}</div>`;
@@ -165,7 +166,8 @@ function tap(e) {
   }
   Sound.tap(g.tension); navigator.vibrate?.(12);
   impact(e.clientX, e.clientY); g.kick = 1;
-  checkBang(); draw();
+  checkBang();
+  if (g.phase === 'pull') draw(); // a redraw now would cancel the halves flying apart
 }
 
 // Plays the impact frames under the finger, bigger as the cracker gets tighter.
@@ -182,6 +184,7 @@ function checkBang() {
   if (role === 'b' || g.phase !== 'pull' || g.tension < 1) return;
   g.phase = 'bang';
   g.wn = g.pulls[0] > g.pulls[1] ? 'a' : g.pulls[0] < g.pulls[1] ? 'b' : 't';
+  if (role === 's' && g.wn === 't') g.wn = g.myTapAt > g.theirTapAt ? 'a' : 'b'; // even on one phone: the tap that snapped it wins
   g.winner = { a: 'me', b: 'them', t: 'tie' }[g.wn];
   if (role === 's') return bang();
   send();
@@ -205,7 +208,7 @@ function tick() {
   }
   if (screen === 'lobby') {
     const waited = now - openedAt;
-    $('lobbyStatus').textContent = g.taken ? 'Two people already have that cracker. Start a new one'
+    $('lobbyStatus').textContent = g.taken ? 'That cracker is already being pulled'
       : !Link.up() ? (waited > 9000 ? 'Can\'t get online. Check your signal, or go back and pull one solo' : 'Connecting…')
       : role === 'a' ? 'Waiting for them…'
       : waited > 9000 ? 'Can\'t find that cracker. Check the code' : 'Finding the cracker…';
@@ -239,7 +242,8 @@ function bang() {
   Odd.burst(cx, cy);
   document.querySelectorAll('#rope .half').forEach(h => {
     h.style.transition = 'transform .6s steps(9)';
-    h.style.transform = `translate(${h.dataset.x * innerWidth}px,${h.dataset.y * innerHeight}px)`;
+const won = role === 's' && (h.dataset.x < 0) === (g.winner === 'me'); // on one phone the winning half stays, in the middle
+    h.style.transform = won ? `translate(${-h.dataset.x * h.offsetWidth / 2}px,0) scale(1.25)` : `translate(${h.dataset.x * innerWidth}px,${h.dataset.y * innerHeight}px)`;
   });
   const word = document.createElement('div'); word.className = 'bang'; word.textContent = 'BANG!'; $('rope').append(word);
   const round = g.round;
@@ -251,7 +255,7 @@ const deal = (list, seed, salt) => list[(Math.floor(seed / salt) + (role === 'b'
 
 function prizes() {
   const toy = deal(TOYS, g.seed, 1), crown = deal(CROWNS, g.seed, 7), joke = deal(JOKES, g.seed, 53), fact = deal(FACTS, g.seed, 1009);
-  $('prizeTitle').textContent = role === 's' ? 'You beat yourself!' : g.winner === 'me' ? 'You got the big half!' : g.winner === 'tie' ? 'A perfect tie!' : 'You got the small half!';
+  $('prizeTitle').textContent = role === 's' ? (g.winner === 'me' ? 'Left wins!' : 'Right wins!') : g.winner === 'me' ? 'You got the big half!' : g.winner === 'tie' ? 'A perfect tie!' : 'You got the small half!';
   $('prizeStatus').textContent = '';
   Selfie.load();
   $('after').hidden = true; $('again').disabled = false;
@@ -290,7 +294,7 @@ function foil(panel, label, colour, done) {
   const tw = Math.ceil(x.measureText(label).width / 2) + 10;
   x.fillStyle = INK; x.fillRect(w / 2 - tw, h / 2 - 16, tw * 2, 32); x.fillStyle = '#fff8f3'; x.fillText(label, w / 2, h / 2 + 1);
 
-  let last = null, over = false;
+  let last = null, over = false, prev = null, speed = 0;
   const rub = e => {
     const r = cv.getBoundingClientRect(), p = [(e.clientX - r.left) * w / r.width, (e.clientY - r.top) * h / r.height], a = last || p; // scaled, as the phone may have been turned since
     const steps = Math.ceil(Math.hypot(p[0] - a[0], p[1] - a[1]) / 8) || 1;
@@ -303,8 +307,15 @@ function foil(panel, label, colour, done) {
     last = p;
     if (!over && hit.size > N * M * .55) { over = true; cv.classList.add('gone'); under.inert = false; Sound.scratch(false); done(); }
   };
-  cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); last = null; Sound.scratch(true); rub(e); };
-  cv.onpointermove = e => { if (last && !over) for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) rub(c); };
+  cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); last = null; prev = e; speed = 0; Sound.scratch(0); rub(e); };
+  cv.onpointermove = e => {
+    if (!last || over) return;
+    const from = prev; let far = 0;
+    for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) { far += Math.hypot(c.clientX - prev.clientX, c.clientY - prev.clientY); prev = c; rub(c); }
+    speed += (far / Math.max(4, e.timeStamp - from.timeStamp) - speed) * .5; // screen pixels, not the scaled ones
+    prev = e;
+    if (!over) Sound.scratch(speed);
+  };
   cv.onpointerup = cv.onpointercancel = () => { last = null; Sound.scratch(false); };
 }
 

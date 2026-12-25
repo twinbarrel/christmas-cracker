@@ -120,7 +120,9 @@ button:disabled{transform:translateY(4px);filter:brightness(.72)}
   #pull .rope{grid-area:1/1/5/2;height:100%}
   #pull .top{grid-area:2/2;padding:0 8px}#pull .status{grid-area:3/2;margin-top:12px}
   .duo .half{padding:0 0 6px}
-  .soloR .half{width:50%}
+  #pull.one.on{display:flex;gap:4px;padding-inline:0}
+  #pull.one .rope{height:auto}#pull.one .top{padding:0 84px}#pull.one .status{margin:0}
+  .soloR .half{width:min(50vw,72vh)}
 
   #prize.on{display:grid;grid-template:auto minmax(0,1fr) minmax(0,1fr)/minmax(0,1fr) auto;align-items:center;justify-items:center}
   #prize h2{grid-area:1/1/2/3}

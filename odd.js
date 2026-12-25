@@ -187,14 +187,17 @@ const Odd = (() => {
     });
   }
   let fizz = null, spent = null; // the round waiting for its real bang, and the one that has had its puff
-  // Sideways, the cracker is not in the middle of the screen.
-  const mouth = cx => { const r = $('rope').getBoundingClientRect(); return r.width ? r.left + r.width / 2 : cx; };
+  // Where the cracker splits. Sideways it may not be in the middle of the screen.
+  function mouth(cx, cy) {
+    const r = $('rope').getBoundingClientRect(), h = document.querySelector('.soloR .half')?.getBoundingClientRect();
+    return [r.width ? r.left + r.width / 2 : cx, h?.height ? h.top + h.height / 2 : cy];
+  }
   // Called at the top of bang(). True means "not yet": bang is called again when it is time.
   function fizzle(bang, cx, cy) {
     if (fizz?.()) return true;
     if (kind(g.seed) !== 'pfft' || spent?.()) return false;
     const on = fizz = sameRound(), was = screen;
-    Sound.pfft(); puff(mouth(cx), cy);
+    Sound.pfft(); puff(...mouth(cx, cy));
     g.tension = g.kick = 0; $('fill').style.transform = 'scaleX(0)';
     document.querySelectorAll('#rope .half').forEach(h => { if (!calm()) h.style.transition = 'transform .5s steps(5)'; h.style.transform = 'none'; });
     setTimeout(() => {
@@ -209,7 +212,7 @@ const Odd = (() => {
   // Called by bang() in place of the plain confetti.
   function burst(cx, cy) {
     const k = kind(g.seed); if (k) last = k;
-    if (k) SHOW[k](mouth(cx), cy); else Confetti.burst(cx, cy);
+    if (k) SHOW[k](...mouth(cx, cy)); else Confetti.burst(cx, cy);
   }
   return { kind, seed, fizzle, burst };
 })();
