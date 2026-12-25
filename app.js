@@ -120,7 +120,7 @@ function freshSeed() {
   const prizesOf = seed => [[TOYS, 1], [CROWNS, 7], [JOKES, 53], [FACTS, 1009]].flatMap(([list, salt]) => [0, 1].map(k => [salt, k, (Math.floor(seed / salt) + k) % list.length].join()));
   let best = 0, least = Infinity;
   for (let i = 0; i < 60; i++) {
-    const seed = rnd(1e9), cost = prizesOf(seed).reduce((sum, p) => sum + (dealt[p] || 0), 0);
+    const seed = Odd.seed(), cost = prizesOf(seed).reduce((sum, p) => sum + (dealt[p] || 0), 0);
     if (cost < least) { least = cost; best = seed; }
   }
   for (const p of prizesOf(best)) dealt[p] = (dealt[p] || 0) + 1;
@@ -230,11 +230,13 @@ function bang() {
   if (screen !== 'pull') return;
   $('leave').hidden = true;
   g.phase = 'bang'; g.want = false; g.theirWant = false; $('pullStatus').textContent = '';
+  const cx = innerWidth / 2, cy = role === 's' ? innerHeight * .4 : 0;
+  if (Odd.fizzle(bang, cx, cy)) return;
   Sound.bang(); navigator.vibrate?.([90, 40, 200]);
   document.body.classList.remove('shake'); $('flash').classList.remove('go'); void document.body.offsetWidth;
   document.body.classList.add('shake'); $('flash').classList.add('go');
   setTimeout(() => document.body.classList.remove('shake'), 500);
-  Confetti.burst(innerWidth / 2, role === 's' ? innerHeight * .4 : 0);
+  Odd.burst(cx, cy);
   document.querySelectorAll('#rope .half').forEach(h => {
     h.style.transition = 'transform .6s steps(9)';
     h.style.transform = `translate(${h.dataset.x * innerWidth}px,${h.dataset.y * innerHeight}px)`;
@@ -405,10 +407,10 @@ shelf.onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (
 new ResizeObserver(() => { if (shelf.offsetWidth) slideTo(chosen, 'instant'); }).observe(shelf); // keep the same cracker when the phone turns
 $('make').onclick = host;
 $('joinForm').onsubmit = e => { e.preventDefault(); $('code').blur(); join($('code').value); };
-$('solo').onclick = () => { role = 's'; g = fresh(); g.design = chosen; clearInterval(ticker); ticker = setInterval(tick, 50); startPull(1 + rnd(1e9), rnd(1e9)); };
+$('solo').onclick = () => { role = 's'; g = fresh(); g.design = chosen; clearInterval(ticker); ticker = setInterval(tick, 50); startPull(1 + rnd(1e9), Odd.seed()); };
 $('pull').addEventListener('pointerdown', tap);
 $('again').onclick = () => {
-  if (role === 's') return startPull(1 + rnd(1e9), rnd(1e9));
+  if (role === 's') return startPull(1 + rnd(1e9), Odd.seed());
   g.want = true; $('again').disabled = true; send(); maybeAgain();
 };
 $('snap').onclick = snap;

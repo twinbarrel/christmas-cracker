@@ -63,5 +63,20 @@ const Sound = (() => {
       } else if (freq) slide.frequency.setTargetAtTime(freq, ctx.currentTime, .02);
       else if (slide) { slide.stop(); slide = null; }
     },
+    // For the odd crackers in odd.js.
+    sprout(size, hard) { if (live()) { tone('square', 620 - size * 45, 150, .07 * hard, .09); noise(.12 * hard, .04, 900); } },
+    gobble() {
+      if (!live()) return;
+      for (let i = 0; i < 9; i++) { const at = .18 + i * .075 + (i > 4 ? .08 : 0); tone('sawtooth', i % 2 ? 520 : 760 - i * 12, i % 2 ? 330 : 470, .16, .07, at); }
+      tone('square', 900, 260, .07, .5, .95);
+    },
+    bonk() { if (live()) { tone('sine', 220, 60, .6, .18); tone('square', 300, 520, .07, .16, .03); noise(.3, .08, 700); } },
+    snow() { if (live()) { noise(.35, 1.9, 800, 'bandpass'); noise(.16, 2.3, 2600, 'bandpass', .15); [0, .16, .32, .5, .7].forEach(d => tone('sine', 2637, 2600, .05, .12, .3 + d)); } },
+    pfft() {
+      if (!live()) return;
+      noise(.3, .5, 1500, 'bandpass');
+      for (let i = 0; i < 11; i++) tone('sawtooth', 190 - i * 11, 120 - i * 7, .13 - i * .008, .05, i * .042); // a raspberry running out of breath
+    },
+    boom() { if (live()) { noise(.7, .9, 500); tone('sine', 110, 28, .8, .8); for (let i = 0; i < 7; i++) noise(.3, .05, 3000, 'highpass', .15 + i * .07 + Math.random() * .04); } },
   };
 })();
