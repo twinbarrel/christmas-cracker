@@ -112,10 +112,23 @@ function send() {
 }
 
 // ---- Pulling --------------------------------------------------------------
-const newRound = () => { startPull(1 + rnd(1e9), rnd(1e9)); send(); };
+const newRound = () => { startPull(1 + rnd(1e9), freshSeed()); send(); };
+
+// Of a handful of random seeds, takes the one that repeats the least of what this phone has dealt before.
+const dealt = {};
+function freshSeed() {
+  const prizesOf = seed => [[TOYS, 1], [CROWNS, 7], [JOKES, 53], [FACTS, 1009]].flatMap(([list, salt]) => [0, 1].map(k => [salt, k, (Math.floor(seed / salt) + k) % list.length].join()));
+  let best = 0, least = Infinity;
+  for (let i = 0; i < 60; i++) {
+    const seed = rnd(1e9), cost = prizesOf(seed).reduce((sum, p) => sum + (dealt[p] || 0), 0);
+    if (cost < least) { least = cost; best = seed; }
+  }
+  for (const p of prizesOf(best)) dealt[p] = (dealt[p] || 0) + 1;
+  return best;
+}
 
 function startPull(round, seed) {
-  Object.assign(g, { round, seed, phase: 'pull', tension: 0, mine: 0, theirs: 0, myTapAt: 0, theirTapAt: 0, want: false, theirWant: false, wn: '', winner: '' });
+  Object.assign(g, { round, seed, phase: 'pull', tension: 0, pulls: [0, 0], mine: 0, theirs: 0, myTapAt: 0, theirTapAt: 0, want: false, theirWant: false, wn: '', winner: '' });
   if (stopToy) { stopToy(); stopToy = null; }
   const rope = $('rope'), look = g.design | 0;
   rope.className = 'rope ' + (role === 's' ? 'soloR' : 'duo');
@@ -126,14 +139,17 @@ rope.innerHTML = role === 's' ? `<div class="half" data-x="-1" data-y="0">${half
   show('pull'); draw();
 }
 
-function addTension(taps, otherAt) {
-  if (performance.now() - otherAt < ACTIVE_MS) g.tension = Math.min(1, g.tension + taps / TAPS_NEEDED);
+// Only taps made while the other end is pulling tighten the cracker, and only those decide who gets the big half.
+function addTension(taps, otherAt, side) {
+  if (performance.now() - otherAt >= ACTIVE_MS) return;
+  g.tension = Math.min(1, g.tension + taps / TAPS_NEEDED);
+  g.pulls[side] += taps;
 }
 function addTheirTaps(n) {
   if (n <= g.theirs) return;
   const taps = Math.min(n - g.theirs, 12);
   g.theirs = n; g.theirTapAt = performance.now();
-  addTension(taps, g.myTapAt); checkBang();
+  addTension(taps, g.myTapAt, 1); checkBang();
 }
 
 function tap(e) {
@@ -141,11 +157,11 @@ function tap(e) {
   e.preventDefault();
   const now = performance.now();
   if (role === 's') {
-    if (e.clientX < innerWidth / 2) { g.mine++; g.myTapAt = now; addTension(1, g.theirTapAt); }
-    else { g.theirs++; g.theirTapAt = now; addTension(1, g.myTapAt); }
+    if (e.clientX < innerWidth / 2) { g.mine++; g.myTapAt = now; addTension(1, g.theirTapAt, 0); }
+    else { g.theirs++; g.theirTapAt = now; addTension(1, g.myTapAt, 1); }
   } else {
     g.mine++; g.myTapAt = now;
-    if (role === 'a') addTension(1, g.theirTapAt);
+    if (role === 'a') addTension(1, g.theirTapAt, 0);
   }
   Sound.tap(g.tension); navigator.vibrate?.(12);
   impact(e.clientX, e.clientY); g.kick = 1;
@@ -165,7 +181,7 @@ function impact(px, py) {
 function checkBang() {
   if (role === 'b' || g.phase !== 'pull' || g.tension < 1) return;
   g.phase = 'bang';
-  g.wn = g.mine > g.theirs ? 'a' : g.mine < g.theirs ? 'b' : 't';
+  g.wn = g.pulls[0] > g.pulls[1] ? 'a' : g.pulls[0] < g.pulls[1] ? 'b' : 't';
   g.winner = { a: 'me', b: 'them', t: 'tie' }[g.wn];
   if (role === 's') return bang();
   send();
@@ -205,14 +221,15 @@ function tick() {
   }
   if (screen === 'prize' && g.want) {
     $('prizeStatus').textContent = quiet > LOST_MS ? 'They\'ve wandered off. Try a new partner' : 'Waiting for them to finish scratching…';
-  } else if (screen === 'prize' && g.theirWant && !$('after').hidden) $('prizeStatus').textContent = 'They want another go!';
+  }
+  $('nudge').hidden = !((screen === 'prize' || screen === 'play') && g.phase === 'bang' && g.theirWant && !g.want);
 }
 
 // ---- Bang and prizes ------------------------------------------------------
 function bang() {
   if (screen !== 'pull') return;
   $('leave').hidden = true;
-  g.phase = 'bang'; g.want = false; g.theirWant = false;
+  g.phase = 'bang'; g.want = false; g.theirWant = false; $('pullStatus').textContent = '';
   Sound.bang(); navigator.vibrate?.([90, 40, 200]);
   document.body.classList.remove('shake'); $('flash').classList.remove('go'); void document.body.offsetWidth;
   document.body.classList.add('shake'); $('flash').classList.add('go');
@@ -273,7 +290,7 @@ function foil(panel, label, colour, done) {
 
   let last = null, over = false;
   const rub = e => {
-    const r = cv.getBoundingClientRect(), p = [e.clientX - r.left, e.clientY - r.top], a = last || p;
+    const r = cv.getBoundingClientRect(), p = [(e.clientX - r.left) * w / r.width, (e.clientY - r.top) * h / r.height], a = last || p; // scaled, as the phone may have been turned since
     const steps = Math.ceil(Math.hypot(p[0] - a[0], p[1] - a[1]) / 8) || 1;
     for (let s = 0; s <= steps; s++) {
       const ci = (a[0] + (p[0] - a[0]) * s / steps) / S - .5, cj = (a[1] + (p[1] - a[1]) * s / steps) / S - .5;
@@ -385,6 +402,7 @@ shelf.onscroll = () => { if (!shelf.offsetWidth) return; const i = Math.round(sh
 $('prev').onclick = () => slideTo(chosen - 1); $('next').onclick = () => slideTo(chosen + 1);
 shelf.onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); slideTo(chosen + d); } };
 { const was = Math.min(DESIGNS.length - 1, Math.max(0, store.get('cracker') | 0)); mark(was); slideTo(was, 'instant'); }
+new ResizeObserver(() => { if (shelf.offsetWidth) slideTo(chosen, 'instant'); }).observe(shelf); // keep the same cracker when the phone turns
 $('make').onclick = host;
 $('joinForm').onsubmit = e => { e.preventDefault(); $('code').blur(); join($('code').value); };
 $('solo').onclick = () => { role = 's'; g = fresh(); g.design = chosen; clearInterval(ticker); ticker = setInterval(tick, 50); startPull(1 + rnd(1e9), rnd(1e9)); };
@@ -396,6 +414,9 @@ $('again').onclick = () => {
 $('snap').onclick = snap;
 $('retake').onclick = () => wear(myCrown);
 $('save').onclick = save;
+// Bounces when the partner wants another go. In a toy it leads back, then starts once everything is scratched.
+$('nudge').innerHTML = half('L', 0) + half('R', 0);
+$('nudge').onclick = () => { if (screen === 'play') { clearStage(); show('prize'); } if (!$('after').hidden) $('again').click(); };
 $('playBack').onclick = () => { clearStage(); show('prize'); };
 $('homeBtn').innerHTML = homeArt();
 // While pulling, a stray tap must not end the game, so ask first.
