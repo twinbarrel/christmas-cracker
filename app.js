@@ -135,7 +135,7 @@ function startPull(round, seed) {
   rope.className = 'rope ' + (role === 's' ? 'soloR' : 'duo');
 rope.innerHTML = role === 's' ? `<div class="half" data-x="-1" data-y="0">${half('L', look)}</div><div class="half" data-x="1" data-y="0">${half('R', look)}</div>`
     : `<div class="half" data-x="0" data-y="1">${half('up', look)}</div>`;
-  $('pullTitle').textContent = role === 's' ? 'Tap both ends!' : 'Keep phones a hand apart. Both tap!';
+  $('pullTitle').textContent = role === 's' ? '' : 'TAP';
   $('pullStatus').textContent = '';
   show('pull'); draw();
 }
@@ -195,6 +195,7 @@ function draw() {
   const t = g.tension, wob = Math.min(1, t * 1.4), kick = (g.kick || 0) * 16;
   g.kick = kick > 4 ? g.kick * .6 : 0; // each tap yanks the cracker, then it springs back
   $('fill').style.transform = `scaleX(${Math.round(t * 16) / 16})`;
+  $('pull').style.setProperty('--heat', role === 's' ? (t ** 1.4 * .95).toFixed(3) : 0); // on one phone the screen glows white-hot instead of a meter
   document.querySelectorAll('#rope .half').forEach(h => {
     const jolt = () => Math.round((Math.random() - .5) * wob * 3) * 4, d = Math.round(t * h.offsetWidth * (role === 's' ? .2 : .16) / 4) * 4 + Math.round(kick / 4) * 4;
     h.style.transform = `translate(${h.dataset.x * d + jolt()}px,${h.dataset.y * d + jolt()}px)`;
@@ -216,10 +217,9 @@ function tick() {
   if (screen === 'pull' && g.phase === 'pull') {
     const mineOn = now - g.myTapAt < ACTIVE_MS, theirsOn = now - g.theirTapAt < ACTIVE_MS;
     if (role !== 'b' && !(mineOn && theirsOn)) g.tension = Math.max(0, g.tension - .004);
-    $('pullStatus').textContent = role !== 's' && quiet > LOST_MS ? 'Lost the other end. Waiting for them to come back…'
-      : mineOn && theirsOn ? (g.tension > .7 ? 'Nearly!' : 'Keep going!')
-      : mineOn ? (role === 's' ? 'Now the right end too' : 'They\'re not tapping. Shout at them')
-      : theirsOn ? (role === 's' ? 'Now the left end too' : 'They\'re pulling! Tap!') : '';
+    const lost = role !== 's' && quiet > LOST_MS;
+    $('pullStatus').textContent = lost ? 'Lost the other end. Waiting for them to come back…' : '';
+    $('pull').classList.toggle('lost', lost); // brings the home button back, as there is nobody to pull with
     draw();
   }
   if (screen === 'prize' && g.want) {
@@ -231,7 +231,7 @@ function tick() {
 // ---- Bang and prizes ------------------------------------------------------
 function bang() {
   if (screen !== 'pull') return;
-  $('leave').hidden = true;
+  $('leave').hidden = true; $('pull').style.setProperty('--heat', 0);
   g.phase = 'bang'; g.want = false; g.theirWant = false; $('pullStatus').textContent = '';
   const cx = innerWidth / 2, cy = role === 's' ? innerHeight * .4 : 0;
   if (Odd.fizzle(bang, cx, cy)) return;
@@ -242,7 +242,7 @@ function bang() {
   Odd.burst(cx, cy);
   document.querySelectorAll('#rope .half').forEach(h => {
     h.style.transition = 'transform .6s steps(9)';
-const won = role === 's' && (h.dataset.x < 0) === (g.winner === 'me'); // on one phone the winning half stays, in the middle
+    const won = role === 's' && (h.dataset.x < 0) === (g.winner === 'me'); // on one phone the winning half stays, in the middle
     h.style.transform = won ? `translate(${-h.dataset.x * h.offsetWidth / 2}px,0) scale(var(--win, 1.25))` : `translate(${h.dataset.x * innerWidth}px,${h.dataset.y * innerHeight}px)`;
   });
   const word = document.createElement('div'); word.className = 'bang'; word.textContent = 'BANG!'; $('rope').append(word);
