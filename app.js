@@ -125,11 +125,18 @@ function tap(e) {
     if (role === 'a') addTension(1, g.theirTapAt);
   }
   Sound.tap(g.tension); navigator.vibrate?.(12);
-  const p = document.createElement('span');
-  p.className = 'puff'; p.textContent = ['tap', 'tug', 'heave', 'creak'][rnd(4)];
-  p.style.left = Math.min(e.clientX, innerWidth - 90) + 'px'; p.style.top = e.clientY - 40 + 'px';
-  $('pull').append(p); setTimeout(() => p.remove(), 500);
+  impact(e.clientX, e.clientY); g.kick = 1;
   checkBang(); draw();
+}
+
+// Plays the impact frames under the finger, bigger as the cracker gets tighter.
+function impact(px, py) {
+  const cv = document.createElement('canvas'), x = cv.getContext('2d'), frames = IMPACT[rnd(IMPACT.length)], size = 33 * (5 + Math.round(g.tension * 4));
+  cv.className = 'impact'; cv.width = cv.height = 33;
+  cv.style.cssText = `width:${size}px;height:${size}px;left:${px - size / 2}px;top:${py - size / 2}px`;
+  let f = 0;
+  const next = () => { if (f === frames.length) return cv.remove(); x.clearRect(0, 0, 33, 33); x.drawImage(frames[f++], 0, 0); setTimeout(next, 45); };
+  $('pull').append(cv); next();
 }
 
 function checkBang() {
@@ -143,10 +150,11 @@ function checkBang() {
 }
 
 function draw() {
-  const t = g.tension, wob = Math.min(1, t * 1.4);
+  const t = g.tension, wob = Math.min(1, t * 1.4), kick = (g.kick || 0) * 16;
+  g.kick = kick > 4 ? g.kick * .6 : 0; // each tap yanks the cracker, then it springs back
   $('fill').style.transform = `scaleX(${Math.round(t * 16) / 16})`;
   document.querySelectorAll('#rope .half').forEach(h => {
-    const jolt = () => Math.round((Math.random() - .5) * wob * 3) * 4, d = Math.round(t * h.offsetWidth * (role === 's' ? .2 : .16) / 4) * 4;
+    const jolt = () => Math.round((Math.random() - .5) * wob * 3) * 4, d = Math.round(t * h.offsetWidth * (role === 's' ? .2 : .16) / 4) * 4 + Math.round(kick / 4) * 4;
     h.style.transform = `translate(${h.dataset.x * d + jolt()}px,${h.dataset.y * d + jolt()}px)`;
   });
 }
@@ -201,7 +209,8 @@ const deal = (list, seed, salt) => list[(Math.floor(seed / salt) + (role === 'b'
 function prizes() {
   const toy = deal(TOYS, g.seed, 1), crown = deal(CROWNS, g.seed, 7), joke = deal(JOKES, g.seed, 53), fact = deal(FACTS, g.seed, 1009);
   $('prizeTitle').textContent = role === 's' ? 'You beat yourself!' : g.winner === 'me' ? 'You got the big half!' : g.winner === 'tie' ? 'A perfect tie!' : 'You got the small half!';
-  $('prizeStatus').textContent = 'Scratch them all with your finger';
+  $('prizeStatus').textContent = '';
+  Selfie.load();
   $('after').hidden = true; $('again').disabled = false;
   show('prize');
 
@@ -257,18 +266,46 @@ function foil(panel, label, colour, done) {
 }
 
 function openToy(toy) {
-  $('play').classList.remove('wear');
   $('playTitle').textContent = toy.name; $('playHint').textContent = toy.hint; $('playStatus').textContent = '';
   clearStage(); show('play');
   stopToy = toy.start($('stage'), s => { if ($('playStatus').textContent !== s) $('playStatus').textContent = s; });
 }
+let myCrown = null, camera = null, photo = null;
 function wear(crown) {
-  $('play').classList.add('wear');
-  $('playTitle').textContent = 'Your crown, your majesty'; $('playHint').textContent = 'Hold your phone to your forehead'; $('playStatus').textContent = '';
-  clearStage(); $('stage').innerHTML = crownArt(crown); show('play');
+  myCrown = crown;
+  clearStage(); $('play').classList.add('wear');
+  for (const t of ['playTitle', 'playHint', 'playStatus']) $(t).textContent = '';
+  show('play');
+  camera = Selfie.start($('stage'), crown, () => {
+    $('stage').innerHTML = crownArt(crown);
+    $('playStatus').textContent = 'No camera. Allow it for this site in your browser settings, then tap Retake';
+    $('snap').hidden = true; $('retake').hidden = false;
+  });
+  $('snap').hidden = false;
+  stopToy = camera.stop;
+}
+async function snap() {
+  const cam = camera;
+  if (!cam?.ready()) return;
+  $('snap').hidden = true;
+  $('flash').classList.remove('go'); void document.body.offsetWidth; $('flash').classList.add('go'); Sound.win();
+  const blob = await cam.snap();
+  if (camera !== cam || screen !== 'play' || !blob) return;
+  photo = new File([blob], 'christmas-crown.jpg', { type: 'image/jpeg' });
+  $('save').hidden = $('retake').hidden = false;
+}
+// The share sheet is how a phone saves to Photos. Anything else gets a download.
+async function save() {
+  if (!photo) return;
+  if (navigator.canShare?.({ files: [photo] })) {
+    try { await navigator.share({ files: [photo] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(photo); a.download = photo.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 function clearStage() {
   if (stopToy) { stopToy(); stopToy = null; }
+  photo = null; $('play').classList.remove('wear'); for (const b of ['snap', 'save', 'retake']) $(b).hidden = true;
   const s = $('stage'); s.innerHTML = ''; s.onpointerdown = s.onpointermove = s.onpointerup = s.onpointercancel = null;
 }
 
@@ -316,6 +353,9 @@ $('again').onclick = () => {
   if (role === 's') return startPull(1 + rnd(1e9), rnd(1e9));
   g.want = true; $('again').disabled = true; send(); maybeAgain();
 };
+$('snap').onclick = snap;
+$('retake').onclick = () => wear(myCrown);
+$('save').onclick = save;
 $('playBack').onclick = () => { clearStage(); show('prize'); };
 document.querySelectorAll('[data-home]').forEach(b => b.onclick = goHome);
 document.addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });

@@ -5,3 +5,5 @@ A Christmas cracker for two phones. One person starts a cracker, the other scans
 It is a plain web page with no build step: serve this folder and open `index.html`.
 
 The phones talk through free public MQTT relays (listed in `link.js`). Only tap counts and prize numbers are sent.
+
+The crown selfie uses MediaPipe's face detector (`vendor/face`, Apache 2.0), running on the phone. Pictures are never uploaded.

@@ -8,13 +8,12 @@
 <meta name="description" content="A Christmas cracker for two phones. Tap together, bang together.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 
 <section id="home" class="screen on">
   <h1>Christmas cracker</h1>
-  <p class="sub">One cracker, two phones. Tap like mad.</p>
   <div class="hero" id="heroArt"></div>
   <div class="stack">
     <button class="big" id="make">Start a cracker</button>
@@ -54,7 +53,7 @@
     <div class="panel joke" id="pJoke"><div class="under"></div><canvas></canvas></div>
     <div class="panel fact" id="pFact"><div class="under"></div><canvas></canvas></div>
   </div>
-  <p class="status" id="prizeStatus" role="status">Scratch them all with your finger</p>
+  <p class="status" id="prizeStatus" role="status"></p>
   <div class="row" id="after" hidden>
     <button class="big" id="again">Pull another</button>
     <button class="alt" data-home>New partner</button>
@@ -66,7 +65,12 @@
   <p class="sub" id="playHint"></p>
   <div id="stage"></div>
   <p class="status" id="playStatus" role="status"></p>
-  <button class="alt" id="playBack">Back to my prizes</button>
+  <div class="row">
+    <button class="big" id="snap" hidden>Snap</button>
+    <button class="big" id="save" hidden>Save</button>
+    <button class="alt" id="retake" hidden>Retake</button>
+    <button class="alt" id="playBack">Back</button>
+  </div>
 </section>
 
 <canvas id="confetti"></canvas>
@@ -74,10 +78,11 @@
 
 <script src="vendor/mqtt.min.js"></script>
 <script src="vendor/qrcode.js"></script>
-<script src="art.js"></script>
-<script src="sound.js"></script>
-<script src="link.js"></script>
-<script src="toys.js"></script>
-<script src="app.js"></script>
+<script src="art.js?v=2"></script>
+<script src="sound.js?v=2"></script>
+<script src="link.js?v=2"></script>
+<script src="toys.js?v=2"></script>
+<script src="selfie.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

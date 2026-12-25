@@ -87,6 +87,12 @@ function Pix(w, h) {
       }
       return s;
     },
+    canvas() {
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const x = cv.getContext('2d');
+      for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) { const v = p.get(i, y); if (v) { x.fillStyle = v; x.fillRect(i, y, 1, 1); } }
+      return cv;
+    },
     svg: (align = 'xMidYMid') => `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="${align} meet" shape-rendering="crispEdges" aria-hidden="true">${p.cells()}</svg>`,
   };
   return p;
@@ -116,12 +122,13 @@ function half(way, hue = 0) {
   return p.svg('xMidYMin');
 }
 
-const crownArt = ([, a, b]) => Pix(52, 26).paint((x, y) => {
+const crownPix = ([, a, b]) => Pix(52, 26).paint((x, y) => {
   const i = x - 1; if (i < 0 || i >= 50 || y > 24) return null;
   const top = 1 + Math.round(Math.abs(i % 10 - 4.5) * 2);
   if (y < top) return null;
   return y > 21 || i % 10 === 0 && y > 11 ? b : y === top || y === top + 1 ? '#fff8f3' : a;
-}).outline().svg();
+}).outline();
+const crownArt = c => crownPix(c).svg();
 
 const fishPix = Pix(46, 26).paint((x, y) => {
   const r = '#ff4a5e', d = '#b5122e', body = ((x - 26) / 16) ** 2 + ((y - 13) / 7.5) ** 2;
@@ -162,3 +169,15 @@ const rodPix = Pix(12, 24).rect(5, 0, 2, 18, '#dfe3ee').rect(3, 18, 6, 5, '#e834
 const tubePix = Pix(12, 32).rect(3, 1, 6, 5, '#e8344a').rect(2, 6, 8, 25, '#ffc93c').rect(3, 6, 1, 25, '#ffefb8').rect(8, 6, 2, 25, '#c98a00').rect(4, 9, 4, 3, INK).outline();
 const whistleSvg = out => `<svg viewBox="0 0 12 54" shape-rendering="crispEdges" aria-hidden="true"><g transform="translate(0 ${20 + out})">${rodPix.cells()}</g>${tubePix.cells()}</svg>`;
 const whistleArt = () => whistleSvg(6);
+
+// Tap impact: a white-hot star, a burst, then a ring of shards flying out.
+const IMPACT = [['#ffc93c', '#ff8a2b'], ['#ffb0c8', '#f56a97'], ['#b9f5e6', '#19a88f']].map(([lite, deep]) => [0, 1, 2, 3, 4].map(f => Pix(33, 33).paint((x, y) => {
+  const dx = x - 16, dy = y - 16, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+  const ray = Math.abs(((a / (Math.PI / 4) + 8.5) % 1) - .5) * 2, long = Math.round(a / (Math.PI / 4)) % 2 === 0; // eight rays, every other one longer
+  if (f < 2) {
+    const reach = (f ? 15 : 9) * (long ? 1 : .68) * (1 - ray * .72);
+    return r > reach ? null : r < reach * .55 ? '#ffffff' : r < reach * .8 ? lite : deep;
+  }
+  const inner = [0, 0, 7, 10.5, 13.5][f], outer = [0, 0, 14, 16, 16][f], thin = [0, 0, .5, .32, .2][f];
+  return r > inner && r < outer * (long ? 1 : .85) && ray < thin ? (r < (inner + outer) / 2 ? (f === 2 ? '#ffffff' : lite) : deep) : null;
+}).canvas()));
