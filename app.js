@@ -292,7 +292,7 @@ function foil(panel, label, colour, done) {
   const tw = Math.ceil(x.measureText(label).width / 2) + 10;
   x.fillStyle = INK; x.fillRect(w / 2 - tw, h / 2 - 16, tw * 2, 32); x.fillStyle = '#fff8f3'; x.fillText(label, w / 2, h / 2 + 1);
 
-  let last = null, over = false;
+  let last = null, over = false, prev = null, speed = 0;
   const rub = e => {
     const r = cv.getBoundingClientRect(), p = [(e.clientX - r.left) * w / r.width, (e.clientY - r.top) * h / r.height], a = last || p; // scaled, as the phone may have been turned since
     const steps = Math.ceil(Math.hypot(p[0] - a[0], p[1] - a[1]) / 8) || 1;
@@ -305,8 +305,15 @@ function foil(panel, label, colour, done) {
     last = p;
     if (!over && hit.size > N * M * .55) { over = true; cv.classList.add('gone'); under.inert = false; Sound.scratch(false); done(); }
   };
-  cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); last = null; Sound.scratch(true); rub(e); };
-  cv.onpointermove = e => { if (last && !over) for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) rub(c); };
+  cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); last = null; prev = e; speed = 0; Sound.scratch(0); rub(e); };
+  cv.onpointermove = e => {
+    if (!last || over) return;
+    const from = prev; let far = 0;
+    for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) { far += Math.hypot(c.clientX - prev.clientX, c.clientY - prev.clientY); prev = c; rub(c); }
+    speed += (far / Math.max(4, e.timeStamp - from.timeStamp) - speed) * .5; // screen pixels, not the scaled ones
+    prev = e;
+    if (!over) Sound.scratch(speed);
+  };
   cv.onpointerup = cv.onpointercancel = () => { last = null; Sound.scratch(false); };
 }
 
