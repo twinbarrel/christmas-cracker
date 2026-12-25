@@ -5,6 +5,7 @@ const Sound = (() => {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     if (!ctx) {
+      try { navigator.audioSession.type = 'playback'; } catch {} // lets newer iPhones play with the silent switch on
       ctx = new AC();
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const d = noiseBuf.getChannelData(0);

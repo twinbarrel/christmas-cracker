@@ -6,7 +6,7 @@ h1,h2{font-family:"Press Start 2P",ui-monospace,monospace;font-weight:400;margin
 h1{font-size:clamp(26px,8.6vw,40px)}h2{font-size:clamp(16px,4.8vw,24px)}
 p{margin:0}
 [hidden]{display:none!important}
-.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;gap:14px;text-align:center;overflow-y:auto;padding:calc(20px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom))}
+.screen{position:fixed;inset:0 0 auto;height:100%;height:100dvh;display:none;flex-direction:column;align-items:center;gap:14px;text-align:center;overflow-y:auto;padding:calc(20px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom))}
 .screen.on{display:flex}
 .sub{color:var(--pink)}
 .status{min-height:1.45em;color:var(--gold);font-size:24px}
@@ -34,7 +34,7 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#94606c}
 .dots i{width:8px;height:8px;background:#7d0820}.dots i.on{background:var(--gold)}
 
 .ticket{background:var(--paper);color:var(--ink);padding:18px;width:calc(100% - 8px);max-width:400px;box-shadow:0 -4px 0 #2b0410,0 4px 0 #2b0410,4px 0 0 #2b0410,-4px 0 0 #2b0410}
-#lobby{justify-content:center}
+#lobby{justify-content:safe center}
 #qr svg{display:block;width:min(58vw,38vh,240px);height:auto;margin:0 auto 10px}
 .code{font:40px/1.3 "Press Start 2P",ui-monospace,monospace;letter-spacing:.1em;margin-right:-.1em;color:var(--red)}
 
@@ -89,7 +89,57 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#94606c}
 body.shake .screen.on{animation:shake .45s steps(5)}
 @keyframes shake{20%{transform:translate(-12px,8px)}40%{transform:translate(11px,-9px)}60%{transform:translate(-7px,5px)}80%{transform:translate(4px,-3px)}}
 @media(prefers-reduced-motion:reduce){body.shake .screen.on,#flash.go,.bang{animation:none}}
-@media(max-height:560px){.hero{display:none}#home{justify-content:center}}
+@media(max-height:600px) and (orientation:portrait){h1{font-size:clamp(20px,6.6vw,28px)}.hero{min-height:112px}.shelf{padding:4px calc(50% - 31vw)}.slide{flex-basis:62vw}.dots button{min-height:36px}#home{gap:8px}.stack{gap:14px}}
+@media(max-height:420px) and (orientation:portrait){.hero{display:none}#home{justify-content:center}}
+
+button:disabled{transform:translateY(4px);filter:brightness(.72)}
+#nudge{position:fixed;z-index:3;top:calc(14px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));width:64px;height:48px;min-height:0;padding:0 5px;display:flex;align-items:center;animation:hop .7s steps(4) infinite alternate}
+#nudge svg{width:50%}
+@keyframes hop{to{transform:translateY(8px)}}
+@media(prefers-reduced-motion:reduce){#nudge{animation:none}}
+
+/* Phones held sideways: Safari's bar leaves as little as 240px, so everything sits side by side. */
+@media(orientation:landscape) and (max-height:540px){
+  .screen{gap:8px 20px;padding:12px calc(18px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(84px + env(safe-area-inset-left))}
+  h2{font-size:clamp(14px,5.6vh,22px)}
+  .status{font-size:21px}
+
+  #home.on{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1.15fr) minmax(0,1fr);padding-left:calc(18px + env(safe-area-inset-left))}
+  #home h1{font-size:clamp(17px,3.4vw,30px)}
+  #home .hero{grid-area:2/1;width:100%;min-height:0;container-type:inline-size;align-self:stretch}
+  #home .shelf{padding-inline:11cqw}
+  #home .slide{flex-basis:78cqw}
+  #home .stack{grid-area:1/2/3/3;align-self:center;gap:16px}
+
+  #lobby .ticket{width:auto;max-width:none;padding:12px 24px 12px 12px;display:grid;grid-template:1fr auto auto 1fr/auto auto;column-gap:24px;align-items:center}
+  #lobby #qr{grid-area:1/1/5/2}
+  #lobby #qr svg{width:min(34vw,calc(100vh - 130px));width:min(34vw,calc(100dvh - 130px));margin:0}
+  #lobby .ticket p{grid-area:2/2}#lobby .code{grid-area:3/2}
+
+  #pull.on{display:grid;grid-template:1fr auto auto 1fr/minmax(0,1.1fr) minmax(0,1fr);gap:0 20px;padding-top:0}
+  #pull .rope{grid-area:1/1/5/2;height:100%}
+  #pull .top{grid-area:2/2;padding:0 8px}#pull .status{grid-area:3/2;margin-top:12px}
+  .duo .half{padding:0 0 6px}
+  .soloR .half{width:50%}
+
+  #prize.on{display:grid;grid-template:auto minmax(0,1fr) minmax(0,1fr)/minmax(0,1fr) auto;align-items:center;justify-items:center}
+  #prize h2{grid-area:1/1/2/3}
+  .card{grid-area:2/1/4/2;width:calc(100% - 8px);height:100%;max-width:none;max-height:none;min-height:0;padding:8px;gap:8px;grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr) minmax(0,1.35fr) minmax(0,1.35fr)}
+  .panel.joke,.panel.fact{grid-column:auto}
+  .under,.joke .under{padding:5px 7px;gap:5px;font-size:clamp(16px,2.5vw,20px)}
+  .under button{font-size:18px;line-height:1.05;padding:4px 10px}
+  .under b{display:none}
+  #prize .status{grid-area:3/2;align-self:end;max-width:150px;font-size:18px;line-height:1}#prize .status:empty{display:none}
+  #prize .row{grid-area:2/2/4/3}
+  #prize .row button{padding:0 14px}
+
+  #play.on{display:grid;gap:4px 20px;grid-template:1fr auto auto auto auto 1fr/minmax(0,1fr) minmax(0,1.6fr);align-items:center;justify-items:center}
+  #playTitle{grid-area:2/1}#playHint{grid-area:3/1}#playStatus{grid-area:4/1}
+  #play .row{grid-area:5/1;gap:14px;padding:6px 0}
+  #play .sub{font-size:20px;line-height:1}
+  #play #stage{grid-area:1/2/7/3;height:100%;max-width:none}
+  #play.wear #stage{height:calc(100% - 8px);max-width:none;margin:0}
+}
 
 /* Whole table. Everything is sized to the visible part of the screen, whichever way up the phone is. */
 #seats{display:none}
@@ -119,10 +169,10 @@ body.shake .screen.on{animation:shake .45s steps(5)}
 .who{width:64px;flex:none;margin:0 14px;align-self:flex-start}
 .side:last-child .who{align-self:flex-end}
 .who svg{display:block;width:100%}
-.who.tapping{animation:hop .3s steps(2) infinite}
-@keyframes hop{50%{transform:translateY(-6px)}}
+.who.tapping{animation:ringhop .3s steps(2) infinite}
+@keyframes ringhop{50%{transform:translateY(-6px)}}
 
-@media(orientation:landscape){
+@media(orientation:landscape) and (max-height:540px){
 #pull.ring{padding:0;display:none}
 #pull.ring.on{display:flex}
 #pull.ring .rope{flex:1;width:100%;height:100%}
@@ -146,9 +196,8 @@ body.shake .screen.on{animation:shake .45s steps(5)}
 #lobby.ring #seats{grid-area:2/1}
 #lobby.ring #ringGo{grid-area:3/1}
 #lobby.ring #lobbyStatus{grid-area:4/1;min-height:1.15em}
-#lobby.ring #hostBits{grid-area:1/2/5/3;display:grid;grid-template-columns:auto 116px;gap:0 12px;width:auto;max-width:none;padding:12px;align-self:center;align-items:center}
-#lobby.ring #qr{grid-row:1/3}
-#lobby.ring #qr svg{width:min(100vh - 56px,34vw,260px);width:min(100dvh - 56px,34vw,260px);margin:0}
-#lobby.ring #hostBits p{align-self:end}
-#lobby.ring .code{font-size:26px;align-self:start}
+#lobby.ring #hostBits{grid-area:1/2/5/3;column-gap:12px;padding:12px}
+#lobby.ring #qr svg{width:min(100vh - 56px,28vw,260px);width:min(100dvh - 56px - env(safe-area-inset-bottom),28vw,260px)}
+#lobby.ring #hostBits p{max-width:116px}
+#lobby.ring .code{font-size:26px}
 }
