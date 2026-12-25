@@ -103,6 +103,9 @@ const sprite = (rows, pal) => Pix(Math.max(...rows.map(r => r.length)), rows.len
 // Lighter (k > 0) or darker (k < 0) version of a colour, for shading.
 const shade = (hex, k) => '#' + [1, 3, 5].map(i => { const v = parseInt(hex.slice(i, i + 2), 16); return Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)).toString(16).padStart(2, '0'); }).join('');
 const STAR = ['...#...', '...#...', '.#####.', '...#...', '...#...'], TREE = ['...#...', '..###..', '.#####.', '#######', '...#...'];
+const FLAKE = ['...#.#...', '.#..#..#.', '..#.#.#..', '#..###..#', '.#######.', '#..###..#', '..#.#.#..', '.#..#..#.', '...#.#...'];
+const HOLLY = ['ggg.........ggg', 'gdgg.g...g.ggdg', 'ggdggg...gggdgg', '.ggdgg...ggdgg.', '..ggdgg.ggdgg..', '.ggggdrrrdgggg.', '....grwrrrg....', '.....rrrrr.....', '......rrr......'];
+const BULB = ['.k.', 'ccc', 'lcc', 'ccc', '.c.'], BULBS = [['#ffc93c', '#fff8f3'], ['#ff5a6e', '#ffd3dc'], ['#4fc3ff', '#fff8f3'], ['#ff9adf', '#fff8f3']];
 const on = (map, x, y) => map[y]?.[x] === '#';
 const mod = (a, n) => ((a % n) + n) % n;
 
@@ -114,6 +117,10 @@ const DESIGNS = [
   { name: 'Polka dot', end: '#f56a97', band: '#19a88f', wrap: (x, y) => { const a = mod(x + (y / 7 | 0) % 2 * 5, 10) - 4.5, b = y % 7 - 3; return a * a + b * b < 7 ? '#f56a97' : '#ffe0e7'; } },
   { name: 'Tartan', end: '#e8344a', band: '#ffc93c', wrap: (x, y) => { const a = mod(x, 12), b = y % 12; return a === 8 || b === 8 ? '#ffc93c' : a < 5 && b < 5 ? '#14532d' : a < 5 || b < 5 ? '#1f7a44' : '#e8344a'; } },
   { name: 'Christmas pudding', end: '#5cc254', band: '#e8344a', wrap: (x, y) => y > 15 + [0, 2, 5, 6, 4, 1, 0, 3, 4, 2][mod(x, 10)] ? '#fff8f3' : mod(x * 7 + y * 5, 23) < 2 ? '#2b0410' : '#8a4a2b' },
+  { name: 'Fairy lights', end: '#ff8a2b', band: '#ffc93c', wrap: (x, y) => { const r = mod(y - 3, 12), n = Math.floor((x + (y - 3 > 11 ? 4 : 0)) / 8), i = mod(x + (y - 3 > 11 ? 4 : 0), 8), k = BULB[r - 3]?.[i - 2], [c, l] = BULBS[mod(n + (y - 3 > 11 ? 2 : 0), 4)]; return k === 'c' ? c : k === 'l' ? l : k === 'k' || r === [0, 1, 2, 2, 2, 1, 0, 0][i] ? '#5cc254' : '#0f4527'; } },
+  { name: 'Snowflake', end: '#8fd3f5', band: '#fff8f3', wrap: (x, y) => on(FLAKE, mod(x + (y > 14 ? 7 : 0), 14) - 3, mod(y - 4, 12) - 1) ? '#2f86c9' : '#dff4ff' },
+  { name: 'Holly', end: '#1f7a44', band: '#e8344a', wrap: (x, y) => ({ g: '#1f7a44', d: '#5cc254', r: '#e8344a', w: '#fff8f3' })[HOLLY[mod(y - 5, 11)]?.[mod(x + (y > 15 ? 13 : 4), 18)]] || '#fff0cf' },
+  { name: 'Gingerbread', end: '#fff8f3', band: '#ff5a6e', wrap: (x, y) => { const a = mod(x + y + 6, 14), b = mod(x - y + 6, 14), u = mod(x, 14) - 7, v = mod(y, 14) - 7, s = Math.min(u * u + v * v, (7 - Math.abs(u)) ** 2 + (7 - Math.abs(v)) ** 2); return a < 2 || b < 2 ? '#fff8f3' : s < 5 ? BULBS[mod(Math.round(x / 7) + 2 * Math.round(y / 7), 4)][0] : '#c9793a'; } },
 ];
 
 // Half a cracker, torn edge at the top. 'L' and 'R' turn it on its side for the solo cracker.
@@ -175,6 +182,8 @@ const mugPix = Pix(26, 20).paint((x, y) => {
   if (x < 25 && y > 3 && y < 14 && (x > 21 || y < 6 || y > 11)) return '#d9bfae';
   return null;
 }).outline();
+
+const homeArt = () => sprite(['.....kk.....', '....krrk.kk.', '...krrrrkrk.', '..krrrrrrrk.', '.krrrrrrrrk.', 'krrrrrrrrrrk', 'kkkwwwwwwkkk', '..kwwyywwk..', '..kwwyywwk..', '..kwwyywwk..', '..kkkkkkkk..'], { k: INK, r: '#e8344a', w: '#fff8f3', y: '#c98a00' }).svg();
 
 const rodPix = Pix(12, 24).rect(5, 0, 2, 18, '#dfe3ee').rect(3, 18, 6, 5, '#e8344a').outline();
 const tubePix = Pix(12, 32).rect(3, 1, 6, 5, '#e8344a').rect(2, 6, 8, 25, '#ffc93c').rect(3, 6, 1, 25, '#ffefb8').rect(8, 6, 2, 25, '#c98a00').rect(4, 9, 4, 3, INK).outline();

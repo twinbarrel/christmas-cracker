@@ -27,7 +27,7 @@ const Ring = (() => {
     $('ringGo').hidden = !isHost;
     drawSeats(); awake();
   }
-  function reset() { R = null; $('lobby').classList.remove('ring'); $('ringGo').hidden = true; $('seats').innerHTML = ''; $('seats').dataset.now = ''; }
+  function reset() { R = null; $('lobby').classList.remove('ring'); $('pull').classList.remove('ring'); $('ringGo').hidden = true; $('seats').innerHTML = ''; $('seats').dataset.now = ''; }
 
   // ---- Host ---------------------------------------------------------------
   function hostHears(m) {
@@ -129,6 +129,9 @@ const Ring = (() => {
     $('rope').innerHTML = [0, 1].map(side => `<div class="side"><div class="who">${crownPix(COLOURS[beside(R.seat, side)]).svg()}</div>`
       + `<div class="half" data-x="0" data-y="1">${half(side ? 'L' : 'R', (R.base + spread(cracker(R.seat, side), n, DESIGNS.length)) % DESIGNS.length)}</div>`
       + '<div class="meter"><i></i></div></div>').join('');
+    // Keep the torn edges at the screen's outer edges when the phone is sideways and a half is narrower than its side.
+    $('rope').querySelectorAll('.half svg').forEach((s, side) => s.setAttribute('preserveAspectRatio', side ? 'xMaxYMid meet' : 'xMinYMid meet'));
+    $('pull').classList.add('ring');
     $('pullTitle').textContent = 'Tap both!'; $('pullStatus').textContent = '';
     show('pull'); draw();
   }
@@ -142,6 +145,7 @@ const Ring = (() => {
     g.tension = R.t[cracker(R.seat, side)];
     Sound.tap(g.tension); navigator.vibrate?.(12); impact(e.clientX, e.clientY);
     if (R.isHost) addTaps(0, side, 1);
+    if (R.n[0] && R.n[1]) $('pullTitle').textContent = ''; // they have got the idea
     if (g.phase === 'pull') draw();
   }
   function draw() {
@@ -196,6 +200,8 @@ const Ring = (() => {
     locking = false;
   }
   setInterval(awake, 2000);
+  // Turning the phone can leave Safari's page scrolled under its bar.
+  addEventListener('resize', () => { if (active()) scrollTo(0, 0); });
 
   document.getElementById('table').onclick = () => { host(); begin(true); };
   document.getElementById('ringGo').onclick = () => { if (active() && R.isHost && g.phase === 'lobby') go(); };

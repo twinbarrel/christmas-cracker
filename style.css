@@ -75,6 +75,13 @@ input::placeholder{letter-spacing:0;text-transform:none;color:#94606c}
 #play.wear #stage{max-width:560px;width:calc(100% - 8px);margin-top:4px;background:#2b0410;box-shadow:0 -4px 0 #2b0410,0 4px 0 #2b0410,4px 0 0 #2b0410,-4px 0 0 #2b0410;overflow:hidden}
 #stage canvas{position:absolute;inset:0;width:100%;height:100%}
 
+#homeBtn{position:fixed;z-index:3;top:calc(14px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left));width:48px;height:48px;padding:7px}
+#homeBtn svg{display:block;width:100%;height:100%}
+#home.on~#homeBtn{display:none}
+#prize h2,#play h2{max-width:calc(100% - 112px);min-height:44px;display:grid;align-content:center}
+#leave{position:fixed;z-index:4;top:calc(78px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left));width:auto;padding:12px 14px;display:grid;grid-template-columns:auto auto;gap:14px}
+#leave p{grid-column:1/-1;font:16px/1.4 "Press Start 2P",ui-monospace,monospace}
+
 #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:6}
 #flash.go{animation:flash .4s steps(4)}
@@ -84,28 +91,64 @@ body.shake .screen.on{animation:shake .45s steps(5)}
 @media(prefers-reduced-motion:reduce){body.shake .screen.on,#flash.go,.bang{animation:none}}
 @media(max-height:560px){.hero{display:none}#home{justify-content:center}}
 
-/* Round the table */
+/* Whole table. Everything is sized to the visible part of the screen, whichever way up the phone is. */
 #seats{display:none}
-.ring #seats{display:flex;justify-content:center;gap:8px;width:100%;max-width:380px}
+#lobby.ring #seats{display:flex;justify-content:center;gap:8px;width:100%;max-width:380px}
 #seats span{flex:0 1 40px;padding-bottom:6px;border-bottom:4px solid #0000}
 #seats .me{border-color:var(--gold)}
 #seats svg{display:block;width:100%}
-.gone{opacity:.35}
+#seats .gone,.who.gone{opacity:.35}
+@supports(height:100dvh){#lobby.ring,#pull.ring{bottom:auto;height:100dvh}}
 #lobby.ring{gap:12px}
-.ring #qr svg{width:min(50vw,28vh,240px)}
-#ringGo{min-width:140px}
+#lobby.ring #qr svg{width:min(50vw,28vh,240px)}
+#ringGo{min-width:140px;flex:none}
 #ringGo:disabled{opacity:.5}
-.ringed{align-items:stretch}
-.ringed::before{display:none}
-.ringed~.top .meter{display:none}
-.side{flex:1 1 50%;display:flex;flex-direction:column;justify-content:center;gap:26px}
-.side:first-child{border-right:4px dashed var(--deep)}
-.side .half{width:100%}
-.side .meter{margin:0 14px}
-.side .meter::after{background:repeating-linear-gradient(90deg,#0000 0 calc(8.3333% - 4px),#2b0410 calc(8.3333% - 4px) 8.3333%)}
-.side .meter.full i{background:#5cc254}
-.who{width:64px;margin:0 14px;align-self:flex-start}
+
+#pull.ring{overflow:hidden}
+#pull.ring .meter{height:24px}
+#pull.ring .top .meter{display:none}
+#pull.ring #pullTitle{min-height:1.4em}
+#pull.ring .rope{align-items:stretch}
+#pull.ring .rope::before{display:none}
+#pull.ring .side{flex:1 1 50%;display:flex;flex-direction:column;justify-content:center;gap:26px}
+#pull.ring .side:first-child{border-right:4px dashed var(--deep)}
+#pull.ring .side .half{width:100%}
+#pull.ring .side .meter{margin:0 14px;order:1}
+#pull.ring .side .meter::after{background:repeating-linear-gradient(90deg,#0000 0 calc(8.3333% - 4px),#2b0410 calc(8.3333% - 4px) 8.3333%)}
+#pull.ring .meter.full i{background:#5cc254}
+.who{width:64px;flex:none;margin:0 14px;align-self:flex-start}
 .side:last-child .who{align-self:flex-end}
 .who svg{display:block;width:100%}
 .who.tapping{animation:hop .3s steps(2) infinite}
-@keyframes hop{50%{transform:translateY(-8px)}}
+@keyframes hop{50%{transform:translateY(-6px)}}
+
+@media(orientation:landscape){
+#pull.ring{padding:0;display:none}
+#pull.ring.on{display:flex}
+#pull.ring .rope{flex:1;width:100%;height:100%}
+/* Crown and meter share one row along the top; the cracker takes all the rest. */
+#pull.ring .side{display:grid;grid-template:48px minmax(0,1fr)/auto minmax(0,1fr);align-items:center;gap:8px 14px;padding:calc(14px + env(safe-area-inset-top)) 0 calc(8px + env(safe-area-inset-bottom))}
+#pull.ring .side:first-child{padding-left:env(safe-area-inset-left)}
+#pull.ring .side:last-child{padding-right:env(safe-area-inset-right);grid-template-columns:minmax(0,1fr) auto}
+#pull.ring .side .who{width:52px;margin:0;grid-row:1}
+#pull.ring .side:first-child .who{margin-left:80px}
+#pull.ring .side:last-child .who{margin-right:18px;grid-column:2}
+#pull.ring .side .meter{margin:0 18px 0 0;grid-row:1}
+#pull.ring .side:last-child .meter{margin:0 0 0 18px;grid-column:1}
+#pull.ring .side .half{grid-row:2;grid-column:1/-1;height:100%;min-height:0}
+#pull.ring .top,#pull.ring #pullStatus{position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));width:max-content;max-width:90%;margin:auto;padding:4px 12px;background:var(--ink);pointer-events:none}
+#pull.ring .top:has(h2:empty),#pull.ring #pullStatus:empty{display:none}
+#pull.ring #pullTitle{font-size:16px}
+
+/* The home button is top left, so the QR goes on the right. */
+#lobby.ring.on{display:grid;grid-template:auto auto auto auto/minmax(0,1fr) auto;align-content:center;justify-items:center;gap:10px 18px;padding:calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+#lobby.ring h2{grid-area:1/1;font-size:16px;padding:0 56px}
+#lobby.ring #seats{grid-area:2/1}
+#lobby.ring #ringGo{grid-area:3/1}
+#lobby.ring #lobbyStatus{grid-area:4/1;min-height:1.15em}
+#lobby.ring #hostBits{grid-area:1/2/5/3;display:grid;grid-template-columns:auto 116px;gap:0 12px;width:auto;padding:12px;align-self:center;align-items:center}
+#lobby.ring #qr{grid-row:1/3}
+#lobby.ring #qr svg{width:min(100vh - 56px,34vw,260px);width:min(100dvh - 56px,34vw,260px);margin:0}
+#lobby.ring #hostBits p{align-self:end}
+#lobby.ring .code{font-size:26px;align-self:start}
+}
