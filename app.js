@@ -21,12 +21,12 @@ function goHome() {
   Link.close(); clearInterval(ticker); role = null; g = fresh(); code = '';
   history.replaceState(null, '', location.pathname + location.search);
   $('code').value = '';
-  show('home');
+  show('home'); slideTo(chosen, 'instant');
 }
 
 function connect(r, c) {
   role = r; code = c; g = fresh();
-  g.peer = ''; g.heardAt = 0; g.rtt = 0;
+  g.design = chosen; g.peer = ''; g.heardAt = 0; g.rtt = 0;
   openedAt = performance.now();
   Link.open(code, role, r === 'a' ? hostHears : guestHears);
   clearInterval(ticker); ticker = setInterval(tick, 50);
@@ -73,6 +73,7 @@ function guestHears(m) {
   g.heardAt = now; g.taken = false; g.hostTs = +m.ts || 0; g.hostTsAt = now;
   if (m.p !== me) return;
   g.theirWant = m.w === g.round;
+  if (DESIGNS[m.d]) g.design = m.d; // the host's cracker is the one being pulled
   if (m.ph !== 'lobby' && m.r !== g.round && (screen === 'lobby' || screen === 'pull' || g.want)) startPull(+m.r, +m.sd || 0);
   if (m.r !== g.round) return;
   if (+m.n > g.theirs) { g.theirs = +m.n; g.theirTapAt = now; }
@@ -84,7 +85,7 @@ function guestHears(m) {
 
 function send() {
   sentAt = performance.now();
-  if (role === 'a') Link.send({ i: me, p: g.peer, r: g.round, ph: g.phase, t: +g.tension.toFixed(3), n: g.mine, ts: sentAt, sd: g.seed, w: g.want ? g.round : 0, wn: g.wn });
+  if (role === 'a') Link.send({ i: me, p: g.peer, r: g.round, ph: g.phase, t: +g.tension.toFixed(3), n: g.mine, ts: sentAt, sd: g.seed, d: g.design, w: g.want ? g.round : 0, wn: g.wn });
   if (role === 'b') Link.send({ i: me, r: g.round, n: g.mine, ec: g.hostTs || 0, eh: g.hostTsAt ? sentAt - g.hostTsAt : 0, w: g.want ? g.round : 0 });
 }
 
@@ -94,10 +95,10 @@ const newRound = () => { startPull(1 + rnd(1e9), rnd(1e9)); send(); };
 function startPull(round, seed) {
   Object.assign(g, { round, seed, phase: 'pull', tension: 0, mine: 0, theirs: 0, myTapAt: 0, theirTapAt: 0, want: false, theirWant: false, wn: '', winner: '' });
   if (stopToy) { stopToy(); stopToy = null; }
-  const rope = $('rope'), hue = seed % 3;
+  const rope = $('rope'), look = g.design | 0;
   rope.className = 'rope ' + (role === 's' ? 'soloR' : 'duo');
-rope.innerHTML = role === 's' ? `<div class="half" data-x="-1" data-y="0">${half('L', hue)}</div><div class="half" data-x="1" data-y="0">${half('R', hue)}</div>`
-    : `<div class="half" data-x="0" data-y="1">${half('up', hue)}</div>`;
+rope.innerHTML = role === 's' ? `<div class="half" data-x="-1" data-y="0">${half('L', look)}</div><div class="half" data-x="1" data-y="0">${half('R', look)}</div>`
+    : `<div class="half" data-x="0" data-y="1">${half('up', look)}</div>`;
   $('pullTitle').textContent = role === 's' ? 'Tap both ends!' : 'Phones top to top, then both tap!';
   $('pullStatus').textContent = '';
   show('pull'); draw();
@@ -344,10 +345,26 @@ const Confetti = (() => {
 
 document.fonts?.load('16px "Press Start 2P"'); // ready before the foil labels are drawn
 // ---- Buttons --------------------------------------------------------------
-$('heroArt').innerHTML = half('L', 0) + half('R', 0);
+// The cracker shelf is a plain sideways scroller, so swiping feels native.
+const shelf = $('heroArt');
+let chosen = 0;
+shelf.innerHTML = DESIGNS.map((d, i) => `<div class="slide" role="img" aria-label="${d.name}">${half('L', i)}${half('R', i)}</div>`).join('');
+$('dots').innerHTML = DESIGNS.map(() => '<i></i>').join('');
+const arrow = flip => sprite(['..#', '.##', '###', '.##', '..#'].map(r => flip ? [...r].reverse().join('') : r), { '#': '#ffd3dc' }).svg();
+$('prev').innerHTML = arrow(false); $('next').innerHTML = arrow(true);
+function mark(i) {
+  chosen = i; store.set('cracker', i);
+  [...$('dots').children].forEach((d, k) => d.classList.toggle('on', k === i));
+  $('prev').style.visibility = i ? '' : 'hidden'; $('next').style.visibility = i < DESIGNS.length - 1 ? '' : 'hidden';
+}
+const slideTo = (i, behavior = 'smooth') => shelf.scrollTo({ left: Math.max(0, Math.min(DESIGNS.length - 1, i)) * shelf.firstElementChild.offsetWidth, behavior });
+shelf.onscroll = () => { if (!shelf.offsetWidth) return; const i = Math.round(shelf.scrollLeft / shelf.firstElementChild.offsetWidth); if (i !== chosen && DESIGNS[i]) mark(i); };
+$('prev').onclick = () => slideTo(chosen - 1); $('next').onclick = () => slideTo(chosen + 1);
+shelf.onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); slideTo(chosen + d); } };
+{ const was = Math.min(DESIGNS.length - 1, Math.max(0, store.get('cracker') | 0)); mark(was); slideTo(was, 'instant'); }
 $('make').onclick = host;
 $('joinForm').onsubmit = e => { e.preventDefault(); $('code').blur(); join($('code').value); };
-$('solo').onclick = () => { role = 's'; g = fresh(); clearInterval(ticker); ticker = setInterval(tick, 50); startPull(1 + rnd(1e9), rnd(1e9)); };
+$('solo').onclick = () => { role = 's'; g = fresh(); g.design = chosen; clearInterval(ticker); ticker = setInterval(tick, 50); startPull(1 + rnd(1e9), rnd(1e9)); };
 $('pull').addEventListener('pointerdown', tap);
 $('again').onclick = () => {
   if (role === 's') return startPull(1 + rnd(1e9), rnd(1e9));

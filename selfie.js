@@ -18,7 +18,7 @@ const Selfie = (() => {
     const a = Math.atan2(l.y - r.y, l.x - r.x), up = { x: Math.sin(a), y: -Math.cos(a) };
     const long = Math.hypot(m.x - eyes.x, m.y - eyes.y), wide = Math.hypot(el.x - er.x, el.y - er.y);
     const w = Math.max(wide * 1.22, long * 2.35), mx = eyes.x * .5 + ears.x * .5;
-    return { x: mx + up.x * w * .3, y: eyes.y + up.y * w * .3, w, a };
+    return { x: mx + up.x * w * .27, y: eyes.y + up.y * w * .27, w, a };
   }
 
   // Runs the camera in `stage`. Returns { stop, snap }.

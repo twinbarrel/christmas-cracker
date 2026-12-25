@@ -100,20 +100,31 @@ function Pix(w, h) {
 // Letters to colours; dots and spaces are empty.
 const sprite = (rows, pal) => Pix(Math.max(...rows.map(r => r.length)), rows.length).paint((x, y) => pal[rows[y][x]]);
 
-const HUES = [['#19a88f', '#0b6e63', '#6fdcc6'], ['#f56a97', '#b83a68', '#ffb0c8'], ['#4a78e0', '#294a9e', '#9cb8ff']];
+// Lighter (k > 0) or darker (k < 0) version of a colour, for shading.
+const shade = (hex, k) => '#' + [1, 3, 5].map(i => { const v = parseInt(hex.slice(i, i + 2), 16); return Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)).toString(16).padStart(2, '0'); }).join('');
+const STAR = ['...#...', '...#...', '.#####.', '...#...', '...#...'], TREE = ['...#...', '..###..', '.#####.', '#######', '...#...'];
+const on = (map, x, y) => map[y]?.[x] === '#';
+const mod = (a, n) => ((a % n) + n) % n;
+
+// The crackers to choose from: end colour, band colour, and the wrapping's colour at (x, y).
+const DESIGNS = [
+  { name: 'Candy stripe', end: '#19a88f', band: '#ffc93c', wrap: (x, y) => mod(x + y, 10) < 5 ? '#e8344a' : '#fff8f3' },
+  { name: 'Starry night', end: '#ffc93c', band: '#fff8f3', wrap: (x, y) => on(STAR, mod(x + (y / 9 | 0) * 6, 12) - 2, y % 9 - 2) ? '#ffc93c' : '#2c3a8c' },
+  { name: 'Christmas jumper', end: '#4a78e0', band: '#fff8f3', wrap: (x, y) => { const r = y % 14; return r < 3 ? (Math.abs(mod(x, 6) - 3) >= r + 1 ? '#fff8f3' : '#4a78e0') : r > 5 && r < 11 && on(TREE, mod(x - 1, 10) - 1, r - 6) ? '#fff8f3' : '#4a78e0'; } },
+  { name: 'Polka dot', end: '#f56a97', band: '#19a88f', wrap: (x, y) => { const a = mod(x + (y / 7 | 0) % 2 * 5, 10) - 4.5, b = y % 7 - 3; return a * a + b * b < 7 ? '#f56a97' : '#ffe0e7'; } },
+  { name: 'Tartan', end: '#e8344a', band: '#ffc93c', wrap: (x, y) => { const a = mod(x, 12), b = y % 12; return a === 8 || b === 8 ? '#ffc93c' : a < 5 && b < 5 ? '#14532d' : a < 5 || b < 5 ? '#1f7a44' : '#e8344a'; } },
+  { name: 'Christmas pudding', end: '#5cc254', band: '#e8344a', wrap: (x, y) => y > 15 + [0, 2, 5, 6, 4, 1, 0, 3, 4, 2][mod(x, 10)] ? '#fff8f3' : mod(x * 7 + y * 5, 23) < 2 ? '#2b0410' : '#8a4a2b' },
+];
 
 // Half a cracker, torn edge at the top. 'L' and 'R' turn it on its side for the solo cracker.
-function half(way, hue = 0) {
-  const [c, d, l] = HUES[hue % 3], W = 44, H = 62, m = 21.5;
+function half(way, design = 0) {
+  const { end, band, wrap } = DESIGNS[design] || DESIGNS[0], W = 44, H = 62, m = 21.5;
   const wide = y => y < 34 ? 15 : y < 40 ? 15 - (y - 33) * 1.7 : y < 44 ? 4.5 : 4.5 + (y - 43) * .95;
   const p = Pix(W, H).paint((x, y) => {
     const dx = x - m, hw = wide(y), saw = Math.abs((x + 1) % 6 - 3);
     if (Math.abs(dx) > hw || y < 1 + saw || y > 59 - saw) return null;
-    if (y >= 40) return Math.floor((dx / hw + 1) * 4.5) % 2 ? d : c;
-    const shine = dx < -9 && dx > -13, dark = dx > 9;
-    if (y >= 27 && y < 30) return dark ? '#c98a00' : '#ffc93c';
-    if (y >= 30) return shine ? l : dark ? d : c;
-    return (x + y) % 10 < 5 ? (dark ? '#a3142c' : shine ? '#ff7a88' : '#e8344a') : (dark ? '#d9bfae' : '#fff8f3');
+    if (y >= 40) return Math.floor((dx / hw + 1) * 4.5) % 2 ? shade(end, -.35) : end;
+    return shade(y >= 30 ? end : y >= 27 ? band : wrap(x, y), dx < -9 && dx > -13 ? .4 : dx > 9 ? -.28 : 0);
   }).outline();
   const bow = sprite(['.kkkk.....kkkk.', 'kyyyykkkkkyyyyk', 'kyyoyyyoyyyoyyk', 'kyyyyyoooyyyyyk', 'kyyoyyyoyyyoyyk', 'kyyyykkkkkyyyyk', '.kkkk.....kkkk.'], { k: INK, y: '#ffc93c', o: '#c98a00' });
   for (let y = 0; y < 7; y++) for (let x = 0; x < 15; x++) if (bow.get(x, y)) p.set(14 + x, 38 + y, bow.get(x, y));

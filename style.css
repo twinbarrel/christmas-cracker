@@ -22,8 +22,16 @@ form{display:flex;gap:16px}
 input{flex:1;text-align:center;letter-spacing:.2em;text-transform:uppercase;font-size:26px;box-shadow:0 -4px 0 #2b0410,0 4px 0 #2b0410,4px 0 0 #2b0410,-4px 0 0 #2b0410;background:var(--paper);color:var(--ink);user-select:text;-webkit-user-select:text}
 input::placeholder{letter-spacing:0;text-transform:none;color:#94606c}
 .row{display:flex;gap:18px;flex-wrap:wrap;justify-content:center}
-.hero{flex:1;width:100vw;display:flex;align-items:center;justify-content:center;min-height:130px}
-.hero svg{width:47%;max-width:330px;margin:0 -2px}
+.hero{flex:1;width:100vw;display:flex;flex-direction:column;justify-content:center;min-height:150px}
+.shelf{width:100%;display:flex;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;padding:10px calc(50% - min(39vw,210px));outline-offset:-3px}
+.shelf::-webkit-scrollbar{display:none}
+.slide{flex:0 0 min(78vw,420px);display:flex;scroll-snap-align:center;scroll-snap-stop:always;padding:0 8px}
+.slide svg{display:block;width:calc(50% + 2px);margin:0 -1px;pointer-events:none}
+.dots{display:flex;align-items:center;justify-content:center;gap:6px}
+.dots button{background:none;min-height:44px;width:44px;padding:0;display:grid;place-items:center}
+.dots button svg{height:20px;width:12px}
+.dots span{display:flex;gap:8px}
+.dots i{width:8px;height:8px;background:#7d0820}.dots i.on{background:var(--gold)}
 
 .ticket{background:var(--paper);color:var(--ink);padding:18px;width:calc(100% - 8px);max-width:400px;box-shadow:0 -4px 0 #2b0410,0 4px 0 #2b0410,4px 0 0 #2b0410,-4px 0 0 #2b0410}
 #lobby{justify-content:center}
