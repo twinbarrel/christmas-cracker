@@ -33,7 +33,6 @@
     <div class="code" id="codeShow"></div>
   </div>
   <p class="status" id="lobbyStatus" role="status"></p>
-  <button class="link" data-home>Back</button>
 </section>
 
 <section id="pull" class="screen">
@@ -72,6 +71,13 @@
     <button class="alt" id="playBack">Back</button>
   </div>
 </section>
+
+<button class="alt" id="homeBtn" aria-label="Home"></button>
+<div class="ticket" id="leave" role="dialog" aria-label="Leave?" hidden>
+  <p>Leave?</p>
+  <button class="alt" id="stay">No</button>
+  <button class="big" id="go">Yes</button>
+</div>
 
 <canvas id="confetti"></canvas>
 <div id="flash"></div>
